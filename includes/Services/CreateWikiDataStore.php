@@ -3,6 +3,7 @@
 namespace Miraheze\CreateWiki\Services;
 
 use MediaWiki\Config\ServiceOptions;
+use MediaWiki\Deferred\DeferredUpdates;
 use MediaWiki\MainConfigNames;
 use MediaWiki\ObjectCache\ObjectCacheFactory;
 use Miraheze\CreateWiki\ConfigNames;
@@ -72,7 +73,7 @@ class CreateWikiDataStore {
 	 */
 	public function syncCache(): void {
 		if ( !$this->timestamp ) {
-			$this->resetDatabaseLists( isNewChanges: true );
+			$this->propagateDatabaseListChanges( isNewChanges: true );
 			return;
 		}
 
@@ -105,6 +106,16 @@ class CreateWikiDataStore {
 	 * modification time (mtime) and stores it in the cache for future reference.
 	 */
 	public function resetDatabaseLists( bool $isNewChanges ): void {
+		if ( !$isNewChanges ) {
+			$this->propagateDatabaseListChanges( isNewChanges: false );
+			return;
+		}
+
+		// T16693: only propagate changes to other servers after commit
+		DeferredUpdates::addCallableUpdate( fn () => $this->propagateDatabaseListChanges( isNewChanges: true ) );
+	}
+
+	private function propagateDatabaseListChanges( bool $isNewChanges ): void {
 		$mtime = time();
 		$this->localServerCache->set(
 			$this->localServerCache->makeGlobalKey( self::CACHE_KEY, 'databases-local' ),
