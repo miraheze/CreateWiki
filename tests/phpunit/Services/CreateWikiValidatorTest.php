@@ -79,6 +79,15 @@ class CreateWikiValidatorTest extends MediaWikiIntegrationTestCase {
 	 */
 	public function testGetValidUrl(): void {
 		$this->assertEquals( 'https://test.example.org', $this->validator->getValidUrl( 'testdb' ) );
+		$this->assertEquals( 'https://test-wiki.example.org', $this->validator->getValidUrl( 'test_wikidb' ) );
+	}
+
+	/**
+	 * @covers ::getDatabaseFromSubdomain
+	 */
+	public function testGetDatabaseFromSubdomain(): void {
+		$this->assertEquals( 'testdb', $this->validator->getDatabaseFromSubdomain( 'test' ) );
+		$this->assertEquals( 'test_wikidb', $this->validator->getDatabaseFromSubdomain( 'test-wiki' ) );
 	}
 
 	/**
@@ -171,6 +180,9 @@ class CreateWikiValidatorTest extends MediaWikiIntegrationTestCase {
 		yield 'not alnum' => [ '!validdb', 'error' ];
 		yield 'not lowercase' => [ 'Validdb', 'error' ];
 		yield 'valid dbname' => [ 'validdb', true ];
+		yield 'valid dbname with underscore' => [ 'valid_db', true ];
+		yield 'leading underscore dbname' => [ '_validdb', 'error' ];
+		yield 'double underscore dbname' => [ 'valid__db', 'error' ];
 	}
 
 	/**
@@ -200,6 +212,10 @@ class CreateWikiValidatorTest extends MediaWikiIntegrationTestCase {
 		yield 'not alnum' => [ '!validdb', false, 'error' ];
 		yield 'not lowercase' => [ 'Validdb', false, 'error' ];
 		yield 'valid dbname' => [ 'validdb', false, null ];
+		yield 'valid dbname with underscore' => [ 'valid_db', false, null ];
+		yield 'leading underscore dbname' => [ '_validdb', false, 'error' ];
+		yield 'trailing underscore dbname' => [ 'validdb_', false, 'error' ];
+		yield 'double underscore dbname' => [ 'valid__db', false, 'error' ];
 	}
 
 	/**
@@ -300,6 +316,11 @@ class CreateWikiValidatorTest extends MediaWikiIntegrationTestCase {
 		yield 'non alnum subdomain with submit-edit' => [ 'sub#', [ 'submit-edit' => true ], 'error' ];
 		yield 'disallowed subdomain with submit-edit' => [ 'badsub', [ 'submit-edit' => true ], 'error' ];
 		yield 'valid subdomain with submit-edit' => [ 'validsub', [ 'submit-edit' => true ], true ];
+		yield 'hyphenated subdomain with submit-edit' => [ 'valid-sub', [ 'submit-edit' => true ], true ];
+		yield 'leading hyphen subdomain with submit-edit' => [ '-validsub', [ 'submit-edit' => true ], 'error' ];
+		yield 'trailing hyphen subdomain with submit-edit' => [ 'validsub-', [ 'submit-edit' => true ], 'error' ];
+		yield 'double hyphen subdomain with submit-edit' => [ 'valid--sub', [ 'submit-edit' => true ], 'error' ];
+		yield 'underscore subdomain with submit-edit' => [ 'valid_sub', [ 'submit-edit' => true ], 'error' ];
 		yield 'uppercase disallowed subdomain with submit-edit' => [ 'BADSUB', [ 'submit-edit' => true ], 'error' ];
 		yield 'subdomain with config domain included with submit-edit' => [
 			'sub.example.org', [ 'submit-edit' => true ], true
