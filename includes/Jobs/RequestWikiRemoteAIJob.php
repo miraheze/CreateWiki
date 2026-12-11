@@ -13,6 +13,7 @@ use MediaWiki\Permissions\UltimateAuthority;
 use MediaWiki\User\User;
 use Miraheze\CreateWiki\ConfigNames;
 use Miraheze\CreateWiki\CreateWikiRegexConstraint;
+use Miraheze\CreateWiki\Helpers\SubdomainConverter;
 use Miraheze\CreateWiki\Services\WikiRequestManager;
 use Psr\Log\LoggerInterface;
 use Wikimedia\Stats\StatsFactory;
@@ -24,7 +25,6 @@ use function preg_match;
 use function sprintf;
 use function str_replace;
 use function strtolower;
-use function substr;
 use function trim;
 use const ENT_QUOTES;
 
@@ -89,7 +89,7 @@ class RequestWikiRemoteAIJob extends Job {
 			$this->wikiRequestManager->isPrivate(),
 			$this->wikiRequestManager->getReason(),
 			$this->wikiRequestManager->getSitename(),
-			str_replace( '_', '-', substr( $this->wikiRequestManager->getDBname(), 0, -4 ) ),
+			SubdomainConverter::fromDatabase( $this->wikiRequestManager->getDBname(), 'wiki' ),
 			$this->wikiRequestManager->getRequester()->getName(),
 			count( $this->wikiRequestManager->getVisibleRequestsByUser(
 				$this->wikiRequestManager->getRequester(),
