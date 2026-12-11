@@ -8,7 +8,6 @@ use MediaWiki\MainConfigNames;
 use MediaWiki\Message\Message;
 use Miraheze\CreateWiki\ConfigNames;
 use Miraheze\CreateWiki\CreateWikiRegexConstraint;
-use function ctype_alnum;
 use function ctype_space;
 use function in_array;
 use function preg_match;
@@ -71,12 +70,16 @@ class CreateWikiValidator {
 		return $subdomain;
 	}
 
+	public function getDatabaseFromSubdomain( string $subdomain ): string {
+		return str_replace( '-', '_', $subdomain ) . $this->options->get( ConfigNames::DatabaseSuffix );
+	}
+
 	public function getValidUrl( string $dbname ): string {
 		$domain = $this->options->get( ConfigNames::Subdomain );
-		$subdomain = substr(
+		$subdomain = str_replace( '_', '-', substr(
 			$dbname, 0,
 			-strlen( $this->options->get( ConfigNames::DatabaseSuffix ) )
-		);
+		) );
 
 		return "https://$subdomain.$domain";
 	}
@@ -128,7 +131,7 @@ class CreateWikiValidator {
 			return $this->messageLocalizer->msg( 'createwiki-error-dbexists' )->parse();
 		}
 
-		if ( !ctype_alnum( $dbname ) ) {
+		if ( !preg_match( '/^[a-z0-9]+(_[a-z0-9]+)*$/i', $dbname ) ) {
 			return $this->messageLocalizer->msg( 'createwiki-error-notalnum' )->parse();
 		}
 
@@ -185,13 +188,13 @@ class CreateWikiValidator {
 		}
 
 		$subdomain = $this->getValidSubdomain( $subdomain );
-		$database = $subdomain . $this->options->get( ConfigNames::DatabaseSuffix );
+		$database = $this->getDatabaseFromSubdomain( $subdomain );
 
 		if ( $this->databaseExists( $database ) ) {
 			return $this->messageLocalizer->msg( 'createwiki-error-subdomaintaken' );
 		}
 
-		if ( !ctype_alnum( $subdomain ) ) {
+		if ( !preg_match( '/^[a-z0-9]+(-[a-z0-9]+)*$/i', $subdomain ) ) {
 			return $this->messageLocalizer->msg( 'createwiki-error-notalnum' );
 		}
 
