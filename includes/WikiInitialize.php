@@ -4,9 +4,9 @@ namespace Miraheze\CreateWiki;
 
 use MediaWiki\Config\GlobalVarConfig;
 use MediaWiki\Config\SiteConfiguration;
-use Miraheze\CreateWiki\Helpers\SubdomainConverter;
 use MediaWiki\Registration\ExtensionProcessor;
 use MediaWiki\Registration\ExtensionRegistry;
+use Miraheze\CreateWiki\Helpers\SubdomainConverter;
 use Wikimedia\StaticArrayWriter;
 use function array_column;
 use function array_fill_keys;
