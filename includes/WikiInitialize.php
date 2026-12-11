@@ -23,6 +23,7 @@ use function glob;
 use function in_array;
 use function is_bool;
 use function pathinfo;
+use function str_replace;
 use function strlen;
 use function substr;
 use const CW_DB;
@@ -106,7 +107,7 @@ class WikiInitialize {
 			foreach ( $suffixes as $suffix ) {
 				if ( substr( $db, -strlen( $suffix ) ) === $suffix ) {
 					$this->config->settings['wgServer'][$db] = $data['u'] ??
-						'https://' . substr( $db, 0, -strlen( $suffix ) ) . '.' .
+						'https://' . str_replace( '_', '-', substr( $db, 0, -strlen( $suffix ) ) ) . '.' .
 						$suffixMatch[$suffix];
 				}
 			}
