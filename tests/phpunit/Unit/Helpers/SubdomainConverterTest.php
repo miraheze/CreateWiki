@@ -1,6 +1,6 @@
 <?php
 
-namespace Miraheze\CreateWiki\Tests\Helpers;
+namespace Miraheze\CreateWiki\Tests\Unit\Helpers;
 
 use MediaWikiUnitTestCase;
 use Miraheze\CreateWiki\Helpers\SubdomainConverter;
