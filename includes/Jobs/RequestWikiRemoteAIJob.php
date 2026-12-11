@@ -89,7 +89,10 @@ class RequestWikiRemoteAIJob extends Job {
 			$this->wikiRequestManager->isPrivate(),
 			$this->wikiRequestManager->getReason(),
 			$this->wikiRequestManager->getSitename(),
-			SubdomainConverter::fromDatabase( $this->wikiRequestManager->getDBname(), 'wiki' ),
+			SubdomainConverter::fromDatabase(
+				$this->wikiRequestManager->getDBname(),
+				$this->config->get( ConfigNames::DatabaseSuffix )
+			),
 			$this->wikiRequestManager->getRequester()->getName(),
 			count( $this->wikiRequestManager->getVisibleRequestsByUser(
 				$this->wikiRequestManager->getRequester(),
