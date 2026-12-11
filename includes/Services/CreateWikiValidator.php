@@ -8,6 +8,7 @@ use MediaWiki\MainConfigNames;
 use MediaWiki\Message\Message;
 use Miraheze\CreateWiki\ConfigNames;
 use Miraheze\CreateWiki\CreateWikiRegexConstraint;
+use Miraheze\CreateWiki\Helpers\SubdomainConverter;
 use function ctype_space;
 use function in_array;
 use function preg_match;
@@ -15,7 +16,6 @@ use function str_ends_with;
 use function str_replace;
 use function strlen;
 use function strtolower;
-use function substr;
 
 class CreateWikiValidator {
 
@@ -71,15 +71,14 @@ class CreateWikiValidator {
 	}
 
 	public function getDatabaseFromSubdomain( string $subdomain ): string {
-		return str_replace( '-', '_', $subdomain ) . $this->options->get( ConfigNames::DatabaseSuffix );
+		return SubdomainConverter::toDatabase( $subdomain, $this->options->get( ConfigNames::DatabaseSuffix ) );
 	}
 
 	public function getValidUrl( string $dbname ): string {
 		$domain = $this->options->get( ConfigNames::Subdomain );
-		$subdomain = str_replace( '_', '-', substr(
-			$dbname, 0,
-			-strlen( $this->options->get( ConfigNames::DatabaseSuffix ) )
-		) );
+		$subdomain = SubdomainConverter::fromDatabase(
+			$dbname, $this->options->get( ConfigNames::DatabaseSuffix )
+		);
 
 		return "https://$subdomain.$domain";
 	}
