@@ -70,6 +70,14 @@ class CreateWikiValidator {
 		return $subdomain;
 	}
 
+	public function isValidSubdomain( string $subdomain ): bool {
+		return (bool)preg_match( '/^[a-z0-9]+(-[a-z0-9]+)*$/i', $subdomain );
+	}
+
+	public function isValidDatabaseName( string $dbname ): bool {
+		return (bool)preg_match( '/^[a-z0-9]+(_[a-z0-9]+)*$/i', $dbname );
+	}
+
 	public function getDatabaseFromSubdomain( string $subdomain ): string {
 		return SubdomainConverter::toDatabase( $subdomain, $this->options->get( ConfigNames::DatabaseSuffix ) );
 	}
@@ -130,7 +138,7 @@ class CreateWikiValidator {
 			return $this->messageLocalizer->msg( 'createwiki-error-dbexists' )->parse();
 		}
 
-		if ( !preg_match( '/^[a-z0-9]+(_[a-z0-9]+)*$/i', $dbname ) ) {
+		if ( !$this->isValidDatabaseName( $dbname ) ) {
 			return $this->messageLocalizer->msg( 'createwiki-error-notalnum' )->parse();
 		}
 
@@ -193,7 +201,7 @@ class CreateWikiValidator {
 			return $this->messageLocalizer->msg( 'createwiki-error-subdomaintaken' );
 		}
 
-		if ( !preg_match( '/^[a-z0-9]+(-[a-z0-9]+)*$/i', $subdomain ) ) {
+		if ( !$this->isValidSubdomain( $subdomain ) ) {
 			return $this->messageLocalizer->msg( 'createwiki-error-notalnum' );
 		}
 
