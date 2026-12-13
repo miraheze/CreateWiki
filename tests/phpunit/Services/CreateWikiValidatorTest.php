@@ -83,6 +83,43 @@ class CreateWikiValidatorTest extends MediaWikiIntegrationTestCase {
 	}
 
 	/**
+	 * @covers ::isValidSubdomain
+	 * @dataProvider provideIsValidSubdomainData
+	 */
+	public function testIsValidSubdomain( string $subdomain, bool $expected ): void {
+		$this->assertSame( $expected, $this->validator->isValidSubdomain( $subdomain ) );
+	}
+
+	public static function provideIsValidSubdomainData(): Generator {
+		yield 'plain' => [ 'test', true ];
+		yield 'single hyphen' => [ 'test-wiki', true ];
+		yield 'multiple single hyphens' => [ 'a-b-c', true ];
+		yield 'leading hyphen' => [ '-test', false ];
+		yield 'trailing hyphen' => [ 'test-', false ];
+		yield 'double hyphen' => [ 'te--st', false ];
+		yield 'underscore' => [ 'te_st', false ];
+		yield 'empty' => [ '', false ];
+	}
+
+	/**
+	 * @covers ::isValidDatabaseName
+	 * @dataProvider provideIsValidDatabaseNameData
+	 */
+	public function testIsValidDatabaseName( string $dbname, bool $expected ): void {
+		$this->assertSame( $expected, $this->validator->isValidDatabaseName( $dbname ) );
+	}
+
+	public static function provideIsValidDatabaseNameData(): Generator {
+		yield 'plain' => [ 'testdb', true ];
+		yield 'single underscore' => [ 'test_wikidb', true ];
+		yield 'leading underscore' => [ '_testdb', false ];
+		yield 'trailing underscore' => [ 'testdb_', false ];
+		yield 'double underscore' => [ 'test__db', false ];
+		yield 'hyphen' => [ 'test-db', false ];
+		yield 'empty' => [ '', false ];
+	}
+
+	/**
 	 * @covers ::getDatabaseFromSubdomain
 	 */
 	public function testGetDatabaseFromSubdomain(): void {
