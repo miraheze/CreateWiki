@@ -6,6 +6,7 @@ use MediaWiki\Config\GlobalVarConfig;
 use MediaWiki\Config\SiteConfiguration;
 use MediaWiki\Registration\ExtensionProcessor;
 use MediaWiki\Registration\ExtensionRegistry;
+use Miraheze\CreateWiki\Helpers\SubdomainConverter;
 use Wikimedia\StaticArrayWriter;
 use function array_column;
 use function array_fill_keys;
@@ -106,7 +107,7 @@ class WikiInitialize {
 			foreach ( $suffixes as $suffix ) {
 				if ( substr( $db, -strlen( $suffix ) ) === $suffix ) {
 					$this->config->settings['wgServer'][$db] = $data['u'] ??
-						'https://' . substr( $db, 0, -strlen( $suffix ) ) . '.' .
+						'https://' . SubdomainConverter::fromDatabase( $db, $suffix ) . '.' .
 						$suffixMatch[$suffix];
 				}
 			}
