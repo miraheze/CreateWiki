@@ -15,11 +15,11 @@ class DetailsWithIconField extends HTMLInfoField {
 		$this->fieldCheck = $info['fieldCheck'] ?? false;
 
 		$info['cssclass'] = 'mw-htmlform-field-HTMLInfoField';
-		$info['default'] = $this->getFieldWithIcon();
 		$info['nodata'] = true;
 		$info['raw'] = true;
 
 		parent::__construct( $info );
+		$this->mDefault = $this->getFieldWithIcon();
 	}
 
 	private function getFieldWithIcon(): string {

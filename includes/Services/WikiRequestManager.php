@@ -119,7 +119,7 @@ class WikiRequestManager {
 
 		$subdomain = $this->validator->getValidSubdomain( $data['subdomain'] );
 
-		$dbname = $subdomain . $this->options->get( ConfigNames::DatabaseSuffix );
+		$dbname = $this->validator->getDatabaseFromSubdomain( $subdomain );
 		$url = $subdomain . '.' . $this->options->get( ConfigNames::Subdomain );
 
 		$comment = $data['reason'];
@@ -922,7 +922,7 @@ class WikiRequestManager {
 		}
 
 		$subdomain = $this->validator->getValidSubdomain( $url );
-		$dbname = $subdomain . $this->options->get( ConfigNames::DatabaseSuffix );
+		$dbname = $this->validator->getDatabaseFromSubdomain( $subdomain );
 		$url = $subdomain . '.' . $this->options->get( ConfigNames::Subdomain );
 
 		$this->trackChange( 'url', $this->getUrl(), $url );
