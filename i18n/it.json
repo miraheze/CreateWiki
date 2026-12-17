@@ -33,7 +33,7 @@
 	"createwiki-error-dbexists": "'''NOTE''': un wiki con questo sottodominio esiste già.",
 	"createwiki-error-disallowed": "Il sottodominio che hai richiesto non è disponibile. Seleziona un altro sottodominio.",
 	"createwiki-error-missingwiki": "Il wiki '$1' non esiste.",
-	"createwiki-error-notalnum": "Il sottodominio che hai selezionato contiene caratteri non alfanumerici. Riprova.",
+	"createwiki-error-notalnum": "Il sottodominio che hai selezionato può contenere solo lettere, numeri e trattini singoli e non può iniziare o terminare con un trattino. Riprova.",
 	"createwiki-error-notlowercase": "Il sottodominio non può contenere lettere maiuscole. Per favore, riprova.",
 	"createwiki-error-notsuffixed": "Il nome del database non termina con un suffisso valido ('$1').",
 	"createwiki-error-subdomaintaken": "Il sottodominio che hai richiesto è già stato preso. Seleziona un altro sottodominio e riprova.",

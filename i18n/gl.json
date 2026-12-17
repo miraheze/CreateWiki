@@ -29,7 +29,7 @@
 	"createwiki-error-dbexists": "'''NOTA:''' Xa existe un wiki con este subdominio.",
 	"createwiki-error-disallowed": "O subdominio que solicitaches non está dispoñible. Selecciona outro subdominio.",
 	"createwiki-error-missingwiki": "O wiki «$1» non existe.",
-	"createwiki-error-notalnum": "O subdominio que seleccionaches contén caracteres que non son alfanuméricos. Inténtao de novo.",
+	"createwiki-error-notalnum": "O subdominio que seleccionaches só pode conter letras, números e guións; non pode ter un guión ao inicio nin ao final. Inténtao de novo.",
 	"createwiki-error-notlowercase": "O subdominio non pode conter letras maiúsculas. Inténtao de novo.",
 	"createwiki-error-notsuffixed": "O nome da base de datos non remata cun sufixo válido («$1»).",
 	"createwiki-error-requestcountwarn": "'''AVISO:''' [[User:$2|$2]] xa [[Special:Log/farmer/$2|solicitou]] $1 wikis.",

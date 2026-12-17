@@ -25,7 +25,7 @@
 	"createwiki-error-dbexists": "'''FIIRO GAAR AH''': Wiki leh subdomain-kan hore ayuu u jiray.",
 	"createwiki-error-disallowed": "Subdomain-ka aad codsatay lama heli karo. Fadlan dooro subdomain kale.",
 	"createwiki-error-missingwiki": "Wiki-ga '$1' ma jiro.",
-	"createwiki-error-notalnum": "Subdomain-ka aad dooratay wuxuu ka kooban yahay xarfo aan ahayn alifbeeto ama tirooyin. Fadlan isku day mar kale.",
+	"createwiki-error-notalnum": "Magaca hoose ee barta internetka ee aad dooratay wuxuu ka koobnaan karaa oo keliya xarfo, tirooyin iyo xarriijimo gaagaaban oo keli ah, mana ku bilaaban karo ama ku dhammaan karo xarriijin gaaban. Fadlan mar kale isku day.",
 	"createwiki-error-notlowercase": "Subdomain-ku ma lahaan karo xarfo waaweyn. Fadlan isku day mar kale.",
 	"createwiki-error-notsuffixed": "Magaca xog-ururintu kuma dhammaado dabagal sax ah ('$1').",
 	"createwiki-error-requestcountwarn": "'''DIGNIIN:''' [[User:$2|$2]] ayaa hore u [[Special:Log/farmer/$2|codsaday]] $1 wiki-yo.",

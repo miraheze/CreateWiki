@@ -34,7 +34,7 @@
 	"createwiki-error-dbexists": "'''참고''': 이 하위 도메인의 위키는 이미 존재합니다.",
 	"createwiki-error-disallowed": "요청하신 하위 도메인이 사용 가능하지 않습니다. 다른 하위 도메인을 선택하세요.",
 	"createwiki-error-missingwiki": "'$1' 위키는 존재하지 않습니다.",
-	"createwiki-error-notalnum": "선택한 하위 도메인에 영숫자가 아닌 문자가 포함되어 있습니다. 다시 시도해 주세요.",
+	"createwiki-error-notalnum": "선택한 하위 도메인은 문자, 숫자 또는 단일 하이픈만 포함할 수 있으며, 하이픈으로 시작하거나 끝날 수 없습니다. 다시 시도해 주세요.",
 	"createwiki-error-notlowercase": "선택한 하위 도메인에 대문자가 포함되어 있습니다. 다시 시도해 주세요.",
 	"createwiki-error-notsuffixed": "데이터베이스 이름이 유효한 접미사('$1')로 끝나지 않습니다.",
 	"createwiki-error-requestcountwarn": "'''경고:''' [[User:$2|$2]]님이 이미 $1개 위키를 [[Special:Log/farmer/$2|요청]]했습니다.",
