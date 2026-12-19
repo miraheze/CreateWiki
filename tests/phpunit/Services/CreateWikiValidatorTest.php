@@ -11,8 +11,6 @@ use MediaWikiIntegrationTestCase;
 use Miraheze\CreateWiki\ConfigNames;
 use Miraheze\CreateWiki\Services\CreateWikiValidator;
 use PHPUnit\Framework\MockObject\MockObject;
-use function is_bool;
-use function is_string;
 
 /**
  * @group CreateWiki
@@ -133,7 +131,7 @@ class CreateWikiValidatorTest extends MediaWikiIntegrationTestCase {
 	 */
 	public function testValidateAgreement(
 		bool $agreement,
-		bool|string $expected
+		string|true $expected
 	): void {
 		$this->messageMock->method( 'parse' )->willReturn( 'error' );
 		$this->messageLocalizerMock->method( 'msg' )
@@ -143,7 +141,7 @@ class CreateWikiValidatorTest extends MediaWikiIntegrationTestCase {
 
 		$result = $this->validator->validateAgreement( $agreement );
 		if ( $expected === true ) {
-			$this->assertTrue( $result );
+			$this->assertSame( true, $result );
 		} else {
 			$this->assertInstanceOf( Message::class, $result );
 		}
@@ -155,13 +153,43 @@ class CreateWikiValidatorTest extends MediaWikiIntegrationTestCase {
 	}
 
 	/**
+	 * @covers ::validateRequired
+	 * @dataProvider provideValidateRequired
+	 */
+	public function testValidateRequired(
+		?string $value,
+		string|true $expected
+	): void {
+		$this->messageMock->method( 'parse' )->willReturn( 'parsed' );
+		$this->messageMock->method( 'numParams' )->willReturn( $this->messageMock );
+		$this->messageLocalizerMock->method( 'msg' )->willReturn( $this->messageMock );
+
+		$result = $this->validator->validateRequired( $value );
+		if ( $expected === true ) {
+			$this->assertSame( true, $result );
+		} elseif ( $expected === 'parsed' ) {
+			// @phan-suppress-next-line PhanPossiblyNonClassMethodCall
+			$this->assertIsString( $result->parse() );
+		} else {
+			$this->assertIsString( $result );
+		}
+	}
+
+	public static function provideValidateRequired(): Generator {
+		yield 'null value' => [ null, 'parsed' ];
+		yield 'empty value' => [ '', 'parsed' ];
+		yield 'whitespace value' => [ '   ', 'parsed' ];
+		yield 'valid value' => [ 'valid', true ];
+	}
+
+	/**
 	 * @covers ::validateComment
 	 * @dataProvider provideValidateCommentData
 	 */
 	public function testValidateComment(
 		string $comment,
 		array $data,
-		bool|string $expected
+		string|true $expected
 	): void {
 		$this->messageMock->method( 'parse' )->willReturn( 'error' );
 		$this->messageLocalizerMock->method( 'msg' )
@@ -171,7 +199,7 @@ class CreateWikiValidatorTest extends MediaWikiIntegrationTestCase {
 
 		$result = $this->validator->validateComment( $comment, $data );
 		if ( $expected === true ) {
-			$this->assertTrue( $result );
+			$this->assertSame( true, $result );
 		} else {
 			$this->assertInstanceOf( Message::class, $result );
 		}
@@ -192,7 +220,7 @@ class CreateWikiValidatorTest extends MediaWikiIntegrationTestCase {
 	 */
 	public function testValidateDatabaseEntry(
 		string $dbname,
-		bool|string $expected
+		string|true $expected
 	): void {
 		$this->messageMock->method( 'parse' )->willReturn( 'parsed' );
 		$this->messageMock->method( 'numParams' )->willReturn( $this->messageMock );
@@ -200,7 +228,7 @@ class CreateWikiValidatorTest extends MediaWikiIntegrationTestCase {
 
 		$result = $this->validator->validateDatabaseEntry( $dbname );
 		if ( $expected === true ) {
-			$this->assertTrue( $result );
+			$this->assertSame( true, $result );
 		} elseif ( $expected === 'parsed' ) {
 			// @phan-suppress-next-line PhanPossiblyNonClassMethodCall
 			$this->assertIsString( $result->parse() );
@@ -263,17 +291,15 @@ class CreateWikiValidatorTest extends MediaWikiIntegrationTestCase {
 	public function testValidateReason(
 		string $reason,
 		array $data,
-		bool|string $expected
+		string|true $expected
 	): void {
-		// For cases where an error message is expected, simulate Message behavior.
-		if ( is_string( $expected ) ) {
-			$this->messageMock->method( 'parse' )->willReturn( $expected );
-			$this->messageMock->method( 'numParams' )->willReturn( $this->messageMock );
-			$this->messageLocalizerMock->method( 'msg' )->willReturn( $this->messageMock );
-		}
+		$this->messageMock->method( 'parse' )->willReturn( $expected );
+		$this->messageMock->method( 'numParams' )->willReturn( $this->messageMock );
+		$this->messageLocalizerMock->method( 'msg' )->willReturn( $this->messageMock );
+
 		$result = $this->validator->validateReason( $reason, $data );
-		if ( is_bool( $expected ) ) {
-			$this->assertSame( $expected, $result );
+		if ( $expected === true ) {
+			$this->assertSame( true, $result );
 		} elseif ( $expected === 'parsed' ) {
 			// @phan-suppress-next-line PhanPossiblyNonClassMethodCall
 			$this->assertIsString( $result->parse() );
@@ -299,7 +325,7 @@ class CreateWikiValidatorTest extends MediaWikiIntegrationTestCase {
 	public function testValidateStatusComment(
 		string $comment,
 		array $data,
-		bool|string $expected
+		string|true $expected
 	): void {
 		$this->messageMock->method( 'parse' )->willReturn( 'error' );
 		$this->messageLocalizerMock->method( 'msg' )
@@ -309,7 +335,7 @@ class CreateWikiValidatorTest extends MediaWikiIntegrationTestCase {
 
 		$result = $this->validator->validateStatusComment( $comment, $data );
 		if ( $expected === true ) {
-			$this->assertTrue( $result );
+			$this->assertSame( true, $result );
 		} else {
 			$this->assertInstanceOf( Message::class, $result );
 		}
@@ -332,7 +358,7 @@ class CreateWikiValidatorTest extends MediaWikiIntegrationTestCase {
 	public function testValidateSubdomain(
 		string $subdomain,
 		array $data,
-		bool|string $expected
+		string|true $expected
 	): void {
 		$this->messageMock->method( 'parse' )->willReturn( 'error' );
 		$this->messageMock->method( 'numParams' )->willReturn( $this->messageMock );
@@ -340,7 +366,7 @@ class CreateWikiValidatorTest extends MediaWikiIntegrationTestCase {
 
 		$result = $this->validator->validateSubdomain( $subdomain, $data );
 		if ( $expected === true ) {
-			$this->assertTrue( $result );
+			$this->assertSame( true, $result );
 		} else {
 			$this->assertInstanceOf( Message::class, $result );
 		}
