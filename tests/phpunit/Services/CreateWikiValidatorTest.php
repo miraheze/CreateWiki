@@ -36,7 +36,7 @@ class CreateWikiValidatorTest extends MediaWikiIntegrationTestCase {
 			[ ConfigNames::Subdomain, 'example.org' ],
 			[ ConfigNames::DisallowedSubdomains, [ 'badsub' ] ],
 			[ ConfigNames::RequestWikiMinimumLength, 10 ],
-			[ MainConfigNames::LocalDatabases, [ 'existdb' ] ],
+			[ MainConfigNames::LocalDatabases, [ 'existdb', 'foo_bardb' ] ],
 		] );
 
 		$options->method( 'assertRequiredOptions' )->willReturn( null );
@@ -325,6 +325,16 @@ class CreateWikiValidatorTest extends MediaWikiIntegrationTestCase {
 	}
 
 	/**
+	 * @covers ::findSimilarDatabase
+	 */
+	public function testFindSimilarDatabase(): void {
+		$this->assertSame( 'foo_bardb', $this->validator->findSimilarDatabase( 'foobardb' ) );
+		$this->assertSame( 'foo_bardb', $this->validator->findSimilarDatabase( 'f_oobardb' ) );
+		$this->assertNull( $this->validator->findSimilarDatabase( 'foo_bardb' ) );
+		$this->assertNull( $this->validator->findSimilarDatabase( 'unrelateddb' ) );
+	}
+
+	/**
 	 * @covers ::getDisallowedSubdomains
 	 * @covers ::validateSubdomain
 	 * @dataProvider provideValidateSubdomainData
@@ -352,6 +362,9 @@ class CreateWikiValidatorTest extends MediaWikiIntegrationTestCase {
 		yield 'database exists with submit-edit' => [ 'exist.example.org', [ 'submit-edit' => true ], 'error' ];
 		yield 'non alnum subdomain with submit-edit' => [ 'sub#', [ 'submit-edit' => true ], 'error' ];
 		yield 'disallowed subdomain with submit-edit' => [ 'badsub', [ 'submit-edit' => true ], 'error' ];
+		yield 'hyphenless match of hyphenated wiki' => [ 'foobar', [ 'submit-edit' => true ], 'error' ];
+		yield 'differently hyphenated match' => [ 'f-oobar', [ 'submit-edit' => true ], 'error' ];
+		yield 'hyphenated match of existing wiki' => [ 'foo-bar', [ 'submit-edit' => true ], 'error' ];
 		yield 'valid subdomain with submit-edit' => [ 'validsub', [ 'submit-edit' => true ], true ];
 		yield 'hyphenated subdomain with submit-edit' => [ 'valid-sub', [ 'submit-edit' => true ], true ];
 		yield 'leading hyphen subdomain with submit-edit' => [ '-validsub', [ 'submit-edit' => true ], 'error' ];
