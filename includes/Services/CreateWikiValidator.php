@@ -61,7 +61,6 @@ class CreateWikiValidator {
 
 	public function findSimilarDatabase( string $database ): ?string {
 		$normalized = str_replace( '_', '', $database );
-
 		foreach ( $this->options->get( MainConfigNames::LocalDatabases ) as $existing ) {
 			if ( $existing !== $database && str_replace( '_', '', $existing ) === $normalized ) {
 				return $existing;
