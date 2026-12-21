@@ -34,6 +34,8 @@
 	"createwiki-rest-notallowed": "Dir sidd net berechtegt fir dës Aktioun ze maachen.",
 	"createwiki-rest-usernowikirequests": "Dëse Benotzer huet keng Wiki-Ufroe gestallt.",
 	"createwiki-success": "D'Wiki gouf erfollegräich ugeluecht.",
+	"echo-pref-tooltip-wiki-creation": "Mech informéieren, wa meng Wiki ugeluecht gouf.",
+	"echo-pref-tooltip-wiki-request-declined": "Mech informéieren, wa meng Wiki-Ufro ofgeleent gouf.",
 	"farmer-log-name": "Logbuch vun dëser Lëscht vu Wikien",
 	"ipb-action-requestwiki": "Wikien ufroen",
 	"log-action-filter-farmer": "Aktiounstyp:",

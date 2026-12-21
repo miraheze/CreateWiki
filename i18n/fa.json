@@ -6,6 +6,7 @@
 			"FarsiNevis",
 			"Huji",
 			"Jeeputer",
+			"LProfo",
 			"Mohammad ebz",
 			"Mskf1383",
 			"Stewie"
@@ -32,6 +33,7 @@
 	"echo-category-title-wiki-creation": "ساختن ویکی",
 	"echo-pref-tooltip-wiki-creation": "هنگامی‌که ویکی ساخته شد، مرا آگاه کن.",
 	"farmersuppression-log-name": "سیاههٔ درخواست‌های ویکی فرونشانی‌شده",
+	"log-action-filter-farmer": "نوع کنش:",
 	"log-action-filter-farmersuppression": "نوع عمل:",
 	"log-action-filter-farmersuppression-delete": "درخواست ویکیایی حذف‌شده",
 	"log-action-filter-farmersuppression-public": "حذف محدودیت‌های پیدایی",
