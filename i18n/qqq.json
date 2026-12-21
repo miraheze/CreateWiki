@@ -39,6 +39,7 @@
 	"createwiki-error-notlowercase": "Used as error message when the database name entered contains uppercase letters.",
 	"createwiki-error-notsuffixed": "Used as error message when the database name enter does not contain the suffix. $1 represents the allowed suffix.",
 	"createwiki-error-requestcountwarn": "Used as a warning message shown to users with the createwiki right when the requester has more than a certain amount of requests.",
+	"createwiki-error-subdomainsimilar": "Error message shown when the requested subdomain only differs from an existing wiki's subdomain by hyphens.",
 	"createwiki-error-subdomaintaken": "Error message shown when the requested subdomain is already taken.",
 	"createwiki-extensionname": "{{name}}",
 	"createwiki-help-agreement": "Help message for the 'agreement' checkbox in the wiki request form.",

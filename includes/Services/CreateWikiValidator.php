@@ -59,6 +59,17 @@ class CreateWikiValidator {
 		return in_array( $database, $this->options->get( MainConfigNames::LocalDatabases ), true );
 	}
 
+	public function findSimilarDatabase( string $database ): ?string {
+		$normalized = str_replace( '_', '', $database );
+		foreach ( $this->options->get( MainConfigNames::LocalDatabases ) as $existing ) {
+			if ( $existing !== $database && str_replace( '_', '', $existing ) === $normalized ) {
+				return $existing;
+			}
+		}
+
+		return null;
+	}
+
 	public function getValidSubdomain( string $subdomain ): string {
 		$subdomain = strtolower( $subdomain );
 		$configSubdomain = $this->options->get( ConfigNames::Subdomain );
@@ -203,6 +214,10 @@ class CreateWikiValidator {
 
 		if ( !$this->isValidSubdomain( $subdomain ) ) {
 			return $this->messageLocalizer->msg( 'createwiki-error-notalnum' );
+		}
+
+		if ( $this->findSimilarDatabase( $database ) !== null ) {
+			return $this->messageLocalizer->msg( 'createwiki-error-subdomainsimilar' );
 		}
 
 		if ( preg_match( $this->getDisallowedSubdomains(), $subdomain ) ) {
