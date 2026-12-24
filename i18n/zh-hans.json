@@ -59,6 +59,7 @@
 	"createwiki-error-notlowercase": "子域名不能含有大写字母。请重试。",
 	"createwiki-error-notsuffixed": "数据库名称未以有效后缀（“$1”）结尾。",
 	"createwiki-error-requestcountwarn": "'''警告：'''[[User:$2|$2]]已经[[Special:Log/farmer/$2|申请]]$1个wiki。",
+	"createwiki-error-subdomainsimilar": "您请求的子域名与一个现有wiki过于相似。仅连字符存在差异的子域名是不允许的。请选择另一个子域名并重试。",
 	"createwiki-error-subdomaintaken": "您申请的子域名已被使用。请选择其他子域名并重试。",
 	"createwiki-help-agreement": "不遵守这些政策可能会导致您的wiki被关闭。",
 	"createwiki-help-bio": "确保遵守此农场有关人物隐私的方针。",

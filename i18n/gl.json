@@ -33,6 +33,7 @@
 	"createwiki-error-notlowercase": "O subdominio non pode conter letras maiúsculas. Inténtao de novo.",
 	"createwiki-error-notsuffixed": "O nome da base de datos non remata cun sufixo válido («$1»).",
 	"createwiki-error-requestcountwarn": "'''AVISO:''' [[User:$2|$2]] xa [[Special:Log/farmer/$2|solicitou]] $1 wikis.",
+	"createwiki-error-subdomainsimilar": "O subdominio que solicitaches é demasiado similar a un wiki existente. Non se permiten subdominios que só difiren en guións. Selecciona outro subdominio e inténtao de novo.",
 	"createwiki-error-subdomaintaken": "O subdominio que solicitaches xa está ocupado. Selecciona outro subdominio e inténtao de novo.",
 	"createwiki-help-agreement": "O incumprimento destas normas pode levar ao peche do teu wiki.",
 	"createwiki-help-bio": "Asegúrate de seguir a política desta granxa sobre a cobertura de persoas.",

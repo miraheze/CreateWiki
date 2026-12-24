@@ -29,6 +29,7 @@
 	"createwiki-error-notlowercase": "Subdomain-ku ma lahaan karo xarfo waaweyn. Fadlan isku day mar kale.",
 	"createwiki-error-notsuffixed": "Magaca xog-ururintu kuma dhammaado dabagal sax ah ('$1').",
 	"createwiki-error-requestcountwarn": "'''DIGNIIN:''' [[User:$2|$2]] ayaa hore u [[Special:Log/farmer/$2|codsaday]] $1 wiki-yo.",
+	"createwiki-error-subdomainsimilar": "Magaca hoosaadka goobta ee aad codsatay aad ayuu ugu egyahay mid wikigan hore uga jira. Lama oggola magacyo hoosaadyo ay ku kala duwan yihiin oo keliya jiitinno. Fadlan dooro magac hoosaad kale oo isku day mar kale.",
 	"createwiki-error-subdomaintaken": "Subdomain-ka aad codsatay hore ayaa loo qaatay. Fadlan dooro subdomain kale oo isku day mar kale.",
 	"createwiki-help-agreement": "Ku guuldarraysiga inaad raacdo xeerarkan waxay keeni kartaa in wiki-gaaga la xiro.",
 	"createwiki-help-bio": "Hubi inaad raacdo siyaasadda farm-kan ee ku saabsan ka hadalka dadka.",

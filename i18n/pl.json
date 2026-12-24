@@ -25,6 +25,7 @@
 	"createwiki-error-notalnum": "Wybrana nazwa subdomeny zawiera znaki niealfanumerycznych. Spróbuj ponownie.",
 	"createwiki-error-notlowercase": "Nazwa subdomeny może nie zawierać wielkich liter. Proszę spróbować inną.",
 	"createwiki-error-notsuffixed": "Nazwa bazy danych nie kończy się poprawnym sufiksem ('$1').",
+	"createwiki-error-subdomainsimilar": "Poddomena, o którą prosisz, jest zbyt podobna do już istniejącej wiki. Poddomeny różniące się jedynie łącznikami są niedozwolone. Wybierz inną poddomenę i spróbuj ponownie.",
 	"createwiki-help-reason": "Proszę wpisać informacje dotyczące tematu, zakresu oraz celu wiki, o którą prosisz.",
 	"createwiki-label-category": "Kategoria",
 	"createwiki-label-dbname": "Nazwa bazy danych",

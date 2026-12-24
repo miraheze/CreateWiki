@@ -39,7 +39,7 @@
 	"createwiki-error-dbexists": "'''注意'''：已存在具有此子網域的wiki。",
 	"createwiki-error-disallowed": "您所申請的子網域無法使用，請選擇別的子網域。",
 	"createwiki-error-missingwiki": "wiki「$1」不存在。",
-	"createwiki-error-notalnum": "您所選的子網域包含非字母或數字的字元。請再試一次。",
+	"createwiki-error-notalnum": "您所選的子網域只能包含字母、數字、和單一連字號，且開頭或結尾不能是連字號。請重新嘗試。",
 	"createwiki-error-notlowercase": "子網域不能包含大寫字母。請再試一次。",
 	"createwiki-error-notsuffixed": "資料庫名稱未以有效的後綴「$1」結尾。",
 	"createwiki-error-requestcountwarn": "'''警告：'''[[User:$2|$2]]已經 [[Special:Log/farmer/$2|申請過]] $1 wiki。",

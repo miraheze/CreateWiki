@@ -55,6 +55,7 @@
 	"createwiki-error-notlowercase": "サブドメインには大文字を使用できません。他のものを使用してください。",
 	"createwiki-error-notsuffixed": "データベース名の終わりに指定文字列 (「$1」) がありません。",
 	"createwiki-error-requestcountwarn": "'''警告:''' [[User:$2|$2]] は既に $1 個のウィキを[[Special:Log/farmer/$2|申請]]しています。",
+	"createwiki-error-subdomainsimilar": "指定されたサブドメインは、既存のウィキと酷似しています。ハイフンのみが異なるサブドメインは許可されていません。別のサブドメインを選択して、再度お試しください。",
 	"createwiki-error-subdomaintaken": "指定されたサブドメインは既に使用されています。別のサブドメインを選択して、もう一度お試しください。",
 	"createwiki-help-agreement": "これらのポリシーに従わない場合、ウィキが閉鎖される可能性があります。",
 	"createwiki-help-bio": "このファームの方針に必ず従ってください。",
