@@ -203,7 +203,7 @@ class CreateWikiDataStore {
 		}
 
 		$rows = $dbr->newSelectQueryBuilder()
-			->select( [ 'cr_source', 'cr_target', 'cr_expiry' ] )
+			->select( [ 'cr_source', 'cr_domain', 'cr_target', 'cr_expiry' ] )
 			->from( 'cw_redirects' )
 			->where(
 				$dbr->expr( 'cr_expiry', '=', null )
@@ -219,7 +219,11 @@ class CreateWikiDataStore {
 				continue;
 			}
 
-			$redirects[$row->cr_source] = [ 't' => $row->cr_target ];
+			$redirects[$row->cr_source] = [
+				'd' => $row->cr_domain,
+				't' => $row->cr_target,
+			];
+
 			if ( $row->cr_expiry !== null ) {
 				$redirects[$row->cr_source]['e'] = (int)wfTimestamp( TS_UNIX, $row->cr_expiry );
 			}
