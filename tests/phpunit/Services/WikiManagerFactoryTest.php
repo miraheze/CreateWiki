@@ -18,6 +18,7 @@ use stdClass;
 use Wikimedia\Rdbms\IDBAccessObject;
 use Wikimedia\Rdbms\LBFactoryMulti;
 use function array_merge;
+use function serialize;
 use function wfLoadConfiguration;
 use function wfMessage;
 use function wfTimestamp;
@@ -326,7 +327,7 @@ class WikiManagerFactoryTest extends MediaWikiIntegrationTestCase {
 		$this->setupLBFactory();
 		$this->insertWiki( 'firstnametest' );
 		$this->assertStatusGood( $this->getRedirectManager()->add(
-			'manualtest', 'firstnametest', RedirectType::Manual, null, '', ''
+			'manualtest', $this->getDomain(), 'firstnametest', RedirectType::Manual, 'infinity', '', ''
 		) );
 
 		$this->assertNull( $this->renameRow( 'firstnametest', 'secondnametest', 5 ) );
@@ -370,7 +371,7 @@ class WikiManagerFactoryTest extends MediaWikiIntegrationTestCase {
 		$this->insertWiki( 'firstnametest' );
 
 		$this->assertNull( $this->getFactoryService()->newInstance( 'firstnametest' )->rename(
-			'secondnametest', redirectDays: null, performer: ''
+			'secondnametest', $this->getDomain(), redirectDays: null, performer: ''
 		) );
 		$this->assertEqualsWithDelta(
 			(int)wfTimestamp() + 90 * 86400,
@@ -386,7 +387,7 @@ class WikiManagerFactoryTest extends MediaWikiIntegrationTestCase {
 	public function testDeleteRedirects(): void {
 		$this->createWiki( dbname: 'recreatewikitest', private: false );
 		$this->assertStatusGood( $this->getRedirectManager()->add(
-			'manualtest', 'recreatewikitest', RedirectType::Manual, null, '', ''
+			'manualtest', $this->getDomain(), 'recreatewikitest', RedirectType::Manual, 'infinity', '', ''
 		) );
 
 		// This is what ResetWiki does.
@@ -402,6 +403,10 @@ class WikiManagerFactoryTest extends MediaWikiIntegrationTestCase {
 		$this->getDb()->query( 'DROP DATABASE `recreatewikitest`;', __METHOD__ );
 	}
 
+	private function getDomain(): string {
+		return $this->getConfVar( ConfigNames::Subdomain );
+	}
+
 	private function getRedirect( string $source ): ?stdClass {
 		return $this->getRedirectManager()->get( $source, IDBAccessObject::READ_NORMAL );
 	}
@@ -415,19 +420,30 @@ class WikiManagerFactoryTest extends MediaWikiIntegrationTestCase {
 		$this->insertWiki( 'firstnametest' );
 		$performer = $this->getTestSysop()->getUser()->getName();
 		$rename = fn ( string $old, string $new, int $days ): ?string =>
-			$this->getFactoryService()->newInstance( $old )->rename( $new, $days, $performer );
+			$this->getFactoryService()->newInstance( $old )->rename(
+				$new, $this->getDomain(), $days, $performer
+			);
 
-		$count = $this->newSelectQueryBuilder()
-			->select( 'COUNT(*)' )
-			->from( 'logging' )
-			->where( [ 'log_type' => 'farmer', 'log_action' => 'renamewiki' ] );
+		$assertLogs = function ( string $action, int $expected ): void {
+			$this->newSelectQueryBuilder()
+				->select( 'COUNT(*)' )
+				->from( 'logging' )
+				->where( [ 'log_type' => 'farmer', 'log_action' => $action ] )
+				->assertFieldValue( $expected );
+		};
 
 		// Without a redirect the old name has to stay out of the log.
 		$this->assertNull( $rename( 'firstnametest', 'secondnametest', 0 ) );
-		$count->assertFieldValue( 0 );
+		$assertLogs( 'renamewiki', 0 );
+		$assertLogs( 'renamewiki-noredirect', 1 );
+		$this->newSelectQueryBuilder()
+			->select( 'log_params' )
+			->from( 'logging' )
+			->where( [ 'log_action' => 'renamewiki-noredirect' ] )
+			->assertFieldValue( serialize( [ '4::new' => 'secondnametest' ] ) );
 
 		$this->assertNull( $rename( 'secondnametest', 'firstnametest', 5 ) );
-		$count->assertFieldValue( 1 );
+		$assertLogs( 'renamewiki', 1 );
 
 		$this->setTemporaryHook( 'CreateWikiRename', static function (): never {
 			throw new RuntimeException( 'Failed' );
@@ -440,16 +456,17 @@ class WikiManagerFactoryTest extends MediaWikiIntegrationTestCase {
 			$this->assertSame( 'Failed', $e->getMessage() );
 		}
 
-		$count->assertFieldValue( 1 );
+		$assertLogs( 'renamewiki', 1 );
+		$assertLogs( 'renamewiki-noredirect', 1 );
 	}
 
 	private function renameWiki( WikiManagerFactory $wikiManager, string $new ): ?string {
-		return $wikiManager->rename( $new, redirectDays: null, performer: '' );
+		return $wikiManager->rename( $new, $this->getDomain(), redirectDays: null, performer: '' );
 	}
 
 	private function renameRow( string $old, string $new, int $days ): ?string {
 		return $this->getFactoryService()->newInstance( $old )->rename(
-			$new, redirectDays: $days, performer: 'Tester'
+			$new, $this->getDomain(), redirectDays: $days, performer: 'Tester'
 		);
 	}
 
