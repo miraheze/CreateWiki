@@ -4,6 +4,7 @@ namespace Miraheze\CreateWiki\Maintenance;
 
 use MediaWiki\Maintenance\Maintenance;
 use MediaWiki\User\UserFactory;
+use Miraheze\CreateWiki\ConfigNames;
 use Miraheze\CreateWiki\Services\CreateWikiDatabaseUtils;
 use Miraheze\CreateWiki\Services\CreateWikiNotificationsManager;
 use Miraheze\CreateWiki\Services\WikiManagerFactory;
@@ -87,6 +88,7 @@ class RenameWiki extends Maintenance {
 			$wikiManager = $this->wikiManagerFactory->newInstance( $old );
 			$rename = $wikiManager->rename(
 				newDatabaseName: $new,
+				redirectDomain: $this->getConfig()->get( ConfigNames::Subdomain ),
 				redirectDays: $redirectDays === null ? null : (int)$redirectDays,
 				performer: $user
 			);
