@@ -14,6 +14,7 @@ use Miraheze\CreateWiki\Services\CreateWikiDataStore;
 use Miraheze\CreateWiki\Services\CreateWikiNotificationsManager;
 use Miraheze\CreateWiki\Services\CreateWikiRestUtils;
 use Miraheze\CreateWiki\Services\CreateWikiValidator;
+use Miraheze\CreateWiki\Services\RedirectManager;
 use Miraheze\CreateWiki\Services\RemoteWikiFactory;
 use Miraheze\CreateWiki\Services\WikiManagerFactory;
 use Miraheze\CreateWiki\Services\WikiRequestManager;
@@ -61,6 +62,18 @@ return [
 			$services->getUserFactory()
 		);
 	},
+	'CreateWikiRedirectManager' => static function ( MediaWikiServices $services ): RedirectManager {
+		return new RedirectManager(
+			$services->get( 'CreateWikiDatabaseUtils' ),
+			$services->get( 'CreateWikiDataStore' ),
+			$services->getHtmlCacheUpdater(),
+			$services->getUserFactory(),
+			new ServiceOptions(
+				RedirectManager::CONSTRUCTOR_OPTIONS,
+				$services->get( 'CreateWikiConfig' )
+			)
+		);
+	},
 	'CreateWikiRestUtils' => static function ( MediaWikiServices $services ): CreateWikiRestUtils {
 		return new CreateWikiRestUtils(
 			$services->get( 'CreateWikiDatabaseUtils' ),
@@ -73,6 +86,7 @@ return [
 	'CreateWikiValidator' => static function ( MediaWikiServices $services ): CreateWikiValidator {
 		return new CreateWikiValidator(
 			RequestContext::getMain(),
+			$services->get( 'CreateWikiRedirectManager' ),
 			new ServiceOptions(
 				CreateWikiValidator::CONSTRUCTOR_OPTIONS,
 				$services->get( 'CreateWikiConfig' )
@@ -101,6 +115,7 @@ return [
 			$services->get( 'CreateWikiHookRunner' ),
 			$services->get( 'CreateWikiNotificationsManager' ),
 			$services->get( 'CreateWikiValidator' ),
+			$services->get( 'CreateWikiRedirectManager' ),
 			$services->getExtensionRegistry(),
 			$services->getStatsFactory(),
 			$services->getUserFactory(),
