@@ -8,6 +8,9 @@
 		],
 		"RequestWikiQueue": [
 			"RequestWikiQueue"
+		],
+		"WikiRedirects": [
+			"WikiRedirects"
 		]
 	}
 }
