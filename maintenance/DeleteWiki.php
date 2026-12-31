@@ -34,7 +34,7 @@ class DeleteWiki extends Maintenance {
 
 		if ( $this->hasOption( 'delete' ) ) {
 			$wikiManager = $this->wikiManagerFactory->newInstance( $dbname );
-			$delete = $wikiManager->delete( force: true );
+			$delete = $wikiManager->delete( force: true, keepRedirects: false );
 			if ( $delete ) {
 				$this->fatalError( $delete );
 			}
