@@ -62,17 +62,57 @@ class FarmerLogFormatterTest extends MediaWikiIntegrationTestCase {
 	/**
 	 * @covers ::formatParameterValue
 	 */
-	public function testRenameShowsDate(): void {
+	public function testRenameShowsExpiry(): void {
 		$formatter = $this->newFormatter( 'farmer', 'renamewiki', [
 			'4::old' => 'oldwiki',
 			'5::new' => 'newwiki',
-			'6:date:expiry' => '20270330120000',
+			'6::hostname' => 'old.example.org',
+			'7:expiry:expiry' => '20270330120000',
 		] );
 
 		$this->assertStringContainsString(
-			'renamed the wiki "oldwiki" to "newwiki", with a redirect until 30 March 2027',
+			'renamed the wiki "oldwiki" to "newwiki", with a redirect from old.example.org until 12:00, 30 March 2027',
 			html_entity_decode( $formatter->getActionText(), ENT_QUOTES )
 		);
+	}
+
+	/**
+	 * @covers ::formatParameterValue
+	 */
+	public function testRedirectAddShowsExpiryIfTemporary(): void {
+		$params = [
+			'4::source' => 'old.example.org',
+			'5::target' => 'newwiki',
+		];
+
+		$permanent = $this->newFormatter( 'farmer', 'redirectadd', $params );
+		$this->assertStringEndsWith(
+			'added a redirect from "old.example.org" to "newwiki"',
+			html_entity_decode( $permanent->getActionText(), ENT_QUOTES )
+		);
+
+		$temporary = $this->newFormatter( 'farmer', 'redirectadd-expiry', $params + [
+			'6:expiry:expiry' => '20270330120000',
+		] );
+		$this->assertStringEndsWith(
+			'added a redirect from "old.example.org" to "newwiki", expiring 12:00, 30 March 2027',
+			html_entity_decode( $temporary->getActionText(), ENT_QUOTES )
+		);
+	}
+
+	/**
+	 * @covers ::formatParameterValueForApi
+	 */
+	public function testApiExpiry(): void {
+		$formatter = $this->newFormatter( 'farmer', 'redirectadd-expiry', [
+			'4::source' => 'old.example.org',
+			'5::target' => 'newwiki',
+			'6:expiry:expiry' => '20270330120000',
+		] );
+
+		$params = $formatter->formatParametersForApi();
+		$this->assertSame( 'old.example.org', $params['source'] );
+		$this->assertSame( '2027-03-30T12:00:00Z', $params['expiry'] );
 	}
 
 	/**
