@@ -19,6 +19,7 @@ use Miraheze\CreateWiki\CreateWikiOOUIForm;
 use Miraheze\CreateWiki\Exceptions\UnknownRequestError;
 use Miraheze\CreateWiki\Hooks\CreateWikiHookRunner;
 use Miraheze\CreateWiki\RequestWiki\FormFields\DetailsWithIconField;
+use Wikimedia\Rdbms\IDBAccessObject;
 use function array_diff_key;
 use function array_flip;
 use function count;
@@ -323,7 +324,12 @@ class WikiRequestViewer {
 			$dbname = $this->wikiRequestManager->getDBname();
 			$exists = $this->validator->databaseExists( $dbname );
 
-			$error = $this->validator->validateDatabaseName( $dbname, $exists );
+			$error = $this->validator->validateDatabaseName(
+				dbname: $dbname,
+				exists: $exists,
+				ignoreRedirectsTo: null,
+				flags: IDBAccessObject::READ_NORMAL
+			);
 
 			if ( $error ) {
 				$this->context->getOutput()->addHTML( Html::errorBox( $error ) );
