@@ -9,6 +9,8 @@ namespace Miraheze\CreateWiki;
  */
 class ConfigNames {
 
+	public const string AdditionalDomains = 'CreateWikiAdditionalDomains';
+
 	public const string AIThreshold = 'CreateWikiAIThreshold';
 
 	public const string AutoApprovalFilter = 'CreateWikiAutoApprovalFilter';
@@ -52,8 +54,6 @@ class ConfigNames {
 	public const string PersistentModelFile = 'CreateWikiPersistentModelFile';
 
 	public const string Purposes = 'CreateWikiPurposes';
-
-	public const string RedirectDomains = 'CreateWikiRedirectDomains';
 
 	public const string RenameRedirectDays = 'CreateWikiRenameRedirectDays';
 
