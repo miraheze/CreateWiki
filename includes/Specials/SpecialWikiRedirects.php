@@ -10,12 +10,16 @@ use MediaWiki\Parser\ParserOptions;
 use MediaWiki\Permissions\PermissionStatus;
 use MediaWiki\SpecialPage\SpecialPage;
 use MediaWiki\Status\Status;
+use MediaWiki\Xml\XmlSelect;
+use Miraheze\CreateWiki\Redirects\FormFields\InlineSelectField;
+use Miraheze\CreateWiki\Redirects\FormFields\TextWithSelectField;
 use Miraheze\CreateWiki\Redirects\RedirectType;
 use Miraheze\CreateWiki\Redirects\WikiRedirectsPager;
 use Miraheze\CreateWiki\Services\CreateWikiDatabaseUtils;
-use Miraheze\CreateWiki\Services\CreateWikiValidator;
 use Miraheze\CreateWiki\Services\RedirectManager;
 use Wikimedia\Rdbms\IDBAccessObject;
+use function array_combine;
+use function array_map;
 use function strtolower;
 use function trim;
 
@@ -25,7 +29,6 @@ class SpecialWikiRedirects extends SpecialPage {
 
 	public function __construct(
 		private readonly CreateWikiDatabaseUtils $databaseUtils,
-		private readonly CreateWikiValidator $validator,
 		private readonly RedirectManager $redirectManager,
 	) {
 		parent::__construct( 'WikiRedirects' );
@@ -72,13 +75,37 @@ class SpecialWikiRedirects extends SpecialPage {
 	}
 
 	private function showAddForm(): void {
+		$domains = $this->redirectManager->getDomains();
+		$this->getOutput()->addModuleStyles( [
+			'ext.createwiki.wikiredirects.oouiform.styles',
+			// The expiry field uses icons from these but does not load them.
+			'oojs-ui.styles.icons-editing-advanced',
+			'oojs-ui.styles.icons-editing-core',
+		] );
+
 		$formDescriptor = [
 			'source' => [
-				'type' => 'text',
+				'class' => TextWithSelectField::class,
+				'select' => 'domain',
 				'label-message' => 'wikiredirects-label-source-subdomain',
 				'help-message' => 'wikiredirects-help-source',
 				'required' => true,
-				'maxlength' => 64,
+				'maxlength' => 255,
+			],
+			'domain' => [
+				'class' => InlineSelectField::class,
+				'title' => $this->msg( 'wikiredirects-label-domain' )->text(),
+				'options' => array_combine(
+					array_map( static fn ( string $domain ): string => ".$domain", $domains ),
+					$domains
+				),
+				'default' => $domains[0],
+			],
+			'dns' => [
+				'type' => 'info',
+				'default' => $this->msg( 'wikiredirects-dns-info' )->text(),
+				// Only the main domain is expected to have a wildcard record.
+				'hide-if' => [ '===', 'domain', $domains[0] ],
 			],
 			'target' => [
 				'type' => 'text',
@@ -86,12 +113,14 @@ class SpecialWikiRedirects extends SpecialPage {
 				'required' => true,
 				'maxlength' => 64,
 			],
-			'days' => [
-				'type' => 'int',
-				'label-message' => 'wikiredirects-label-days',
-				'help-message' => 'wikiredirects-help-days',
-				'min' => 1,
-				'max' => 36500,
+			'expiry' => [
+				'type' => 'expiry',
+				'label-message' => 'wikiredirects-label-expires',
+				'options' => XmlSelect::parseOptionsMessage(
+					$this->msg( 'wikiredirects-expiry-options' )->text()
+				),
+				'default' => 'infinite',
+				'required' => true,
 			],
 			'reason' => [
 				'type' => 'text',
@@ -110,25 +139,27 @@ class SpecialWikiRedirects extends SpecialPage {
 	}
 
 	private function onSubmitAdd( array $formData ): Status {
-		$source = $this->validator->getDatabaseFromSubdomain(
-			$this->validator->getValidSubdomain( trim( $formData['source'] ) )
-		);
-
+		// The domain in a full address is more specific than the dropdown.
+		[ $source, $domain ] = $this->redirectManager->parseHostname( $formData['source'] );
+		$domain ??= $formData['domain'];
 		$target = strtolower( trim( $formData['target'] ) );
-		$days = (string)$formData['days'] === '' ? null : (int)$formData['days'];
 
 		$status = $this->redirectManager->add(
 			source: $source,
+			domain: $domain,
 			target: $target,
 			type: RedirectType::Manual,
-			days: $days,
+			expiry: $formData['expiry'],
 			performer: $this->getUser()->getName(),
 			reason: $formData['reason']
 		);
 
 		if ( $status->isOK() ) {
 			$this->getOutput()->addHTML( Html::successBox(
-				$this->msg( 'wikiredirects-add-success', $source, $target )->escaped()
+				$this->msg(
+					'wikiredirects-add-success',
+					$this->redirectManager->getHostname( $source, $domain ), $target
+				)->escaped()
 			) );
 		}
 
@@ -144,11 +175,12 @@ class SpecialWikiRedirects extends SpecialPage {
 			return;
 		}
 
+		$hostname = $this->redirectManager->getHostname( $source, $redirect->cr_domain );
 		$formDescriptor = [
 			'info' => [
 				'type' => 'info',
 				'default' => $this->msg(
-					'wikiredirects-remove-text', $source, $redirect->cr_target
+					'wikiredirects-remove-text', $hostname, $redirect->cr_target
 				)->text(),
 			],
 			'reason' => [
@@ -164,11 +196,13 @@ class SpecialWikiRedirects extends SpecialPage {
 			->setWrapperLegendMsg( 'wikiredirects-remove-header' )
 			->setSubmitTextMsg( 'wikiredirects-remove' )
 			->setSubmitDestructive()
-			->setSubmitCallback( fn ( array $formData ): Status => $this->onSubmitRemove( $source, $formData ) )
+			->setSubmitCallback(
+				fn ( array $formData ): Status => $this->onSubmitRemove( $source, $hostname, $formData )
+			)
 			->show();
 	}
 
-	private function onSubmitRemove( string $source, array $formData ): Status {
+	private function onSubmitRemove( string $source, string $hostname, array $formData ): Status {
 		$status = $this->redirectManager->remove(
 			source: $source,
 			performer: $this->getUser()->getName(),
@@ -177,7 +211,7 @@ class SpecialWikiRedirects extends SpecialPage {
 
 		if ( $status->isOK() ) {
 			$this->getOutput()->addHTML( Html::successBox(
-				$this->msg( 'wikiredirects-remove-success', $source )->escaped()
+				$this->msg( 'wikiredirects-remove-success', $hostname )->escaped()
 			) );
 		}
 
@@ -189,6 +223,7 @@ class SpecialWikiRedirects extends SpecialPage {
 			$this->getContext(),
 			$this->getLinkRenderer(),
 			$this->databaseUtils,
+			$this->redirectManager,
 			$canManage
 		);
 
