@@ -27,8 +27,8 @@ class RedirectManagerTest extends MediaWikiIntegrationTestCase {
 		parent::setUp();
 
 		$this->overrideConfigValues( [
+			ConfigNames::AdditionalDomains => [ 'example.com' ],
 			ConfigNames::DatabaseSuffix => 'test',
-			ConfigNames::RedirectDomains => [ 'example.com' ],
 			ConfigNames::Subdomain => 'example.org',
 		] );
 
@@ -63,9 +63,9 @@ class RedirectManagerTest extends MediaWikiIntegrationTestCase {
 		);
 	}
 
-	private function addRedirect( string $source, ?int $days ): void {
+	private function addRedirect( string $source, string $expiry ): void {
 		$this->assertStatusGood( $this->getRedirectManager()->add(
-			$source, 'targettest', RedirectType::Manual, $days,
+			$source, 'example.org', 'targettest', RedirectType::Manual, $expiry,
 			$this->getTestSysop()->getUser()->getName(), 'Test'
 		) );
 	}
@@ -79,11 +79,12 @@ class RedirectManagerTest extends MediaWikiIntegrationTestCase {
 	 * @covers ::log
 	 */
 	public function testAdd(): void {
-		$this->addRedirect( 'permanenttest', days: null );
-		$this->addRedirect( 'temporarytest', days: 2 );
+		$this->addRedirect( 'permanenttest', expiry: 'infinity' );
+		$this->addRedirect( 'temporarytest', expiry: '2 days' );
 
 		$permanent = $this->getRedirect( 'permanenttest' );
 		$this->assertSame( 'targettest', $permanent?->cr_target );
+		$this->assertSame( 'example.org', $permanent?->cr_domain );
 		$this->assertNull( $permanent?->cr_expiry );
 
 		$this->assertEqualsWithDelta(
@@ -99,14 +100,18 @@ class RedirectManagerTest extends MediaWikiIntegrationTestCase {
 				$this->getRedirectManager()->getAll()
 			)
 		);
-		$this->assertCount( 2, $this->getRedirectManager()->getSourcesForTarget( 'targettest' ) );
+		$this->assertSame(
+			[ 'permanenttest' => 'example.org', 'temporarytest' => 'example.org' ],
+			$this->getRedirectManager()->getSourcesForTarget( 'targettest' )
+		);
 		$this->assertCount( 0, $this->getRedirectManager()->getSourcesForTarget( 'othertest' ) );
 
 		$this->newSelectQueryBuilder()
-			->select( 'COUNT(*)' )
+			->select( 'log_action' )
 			->from( 'logging' )
-			->where( [ 'log_type' => 'farmer', 'log_action' => 'redirectadd' ] )
-			->assertFieldValue( 2 );
+			->where( [ 'log_type' => 'farmer' ] )
+			->orderBy( 'log_id' )
+			->assertFieldValues( [ 'redirectadd', 'redirectadd-expiry' ] );
 	}
 
 	/**
@@ -116,28 +121,59 @@ class RedirectManagerTest extends MediaWikiIntegrationTestCase {
 	 */
 	public function testAddInvalid(
 		string $source,
+		string $domain,
 		string $target,
-		?int $days,
+		string $expiry,
 		string $expected
 	): void {
-		$this->addRedirect( 'usedtest', days: null );
+		$this->addRedirect( 'usedtest', expiry: 'infinity' );
 		$status = $this->getRedirectManager()->add(
-			$source, $target, RedirectType::Manual, $days, '', ''
+			$source, $domain, $target, RedirectType::Manual, $expiry, '', ''
 		);
 
 		$this->assertStatusError( $expected, $status );
 	}
 
 	public static function provideInvalid(): Generator {
-		yield 'no suffix' => [ 'old', 'targettest', null, 'createwiki-error-notsuffixed' ];
-		yield 'only suffix' => [ 'test', 'targettest', null, 'createwiki-error-notsuffixed' ];
-		yield 'invalid name' => [ 'old-nametest', 'targettest', null, 'createwiki-error-notalnum' ];
-		yield 'no lifetime' => [ 'oldtest', 'targettest', 0, 'createwiki-error-redirectdays' ];
-		yield 'source is a wiki' => [ 'othertest', 'targettest', null, 'createwiki-error-redirectsourceexists' ];
-		yield 'same wiki' => [ 'targettest', 'targettest', null, 'createwiki-error-redirectsourceexists' ];
-		yield 'target is not a wiki' => [ 'oldtest', 'missingtest', null, 'createwiki-error-missingwiki' ];
-		yield 'target is a redirect' => [ 'oldtest', 'usedtest', null, 'createwiki-error-missingwiki' ];
-		yield 'already exists' => [ 'usedtest', 'othertest', null, 'createwiki-error-redirectexists' ];
+		yield 'no suffix' => [ 'old', 'example.org', 'targettest', 'infinity', 'createwiki-error-notsuffixed' ];
+		yield 'only suffix' => [ 'test', 'example.org', 'targettest', 'infinity', 'createwiki-error-notsuffixed' ];
+		yield 'invalid name' => [
+			'old-nametest', 'example.org', 'targettest', 'infinity', 'createwiki-error-notalnum',
+		];
+		yield 'invalid domain' => [
+			'oldtest', 'example.net', 'targettest', 'infinity', 'createwiki-error-redirectdomain',
+		];
+		yield 'no expiry' => [ 'oldtest', 'example.org', 'targettest', '', 'createwiki-error-redirectexpiry' ];
+		yield 'invalid expiry' => [
+			'oldtest', 'example.org', 'targettest', 'soon', 'createwiki-error-redirectexpiry',
+		];
+		yield 'expiry without a unit' => [
+			'oldtest', 'example.org', 'targettest', '5', 'createwiki-error-redirectexpiry',
+		];
+		yield 'expiry in the past' => [
+			'oldtest', 'example.org', 'targettest', '2020-01-01', 'createwiki-error-redirectexpiry',
+		];
+		yield 'expiry right now' => [
+			'oldtest', 'example.org', 'targettest', 'now', 'createwiki-error-redirectexpiry',
+		];
+		yield 'source is a wiki' => [
+			'othertest', 'example.org', 'targettest', 'infinity', 'createwiki-error-redirectsourceexists',
+		];
+		yield 'same wiki' => [
+			'targettest', 'example.org', 'targettest', 'infinity', 'createwiki-error-redirectsourceexists',
+		];
+		yield 'target is not a wiki' => [
+			'oldtest', 'example.org', 'missingtest', 'infinity', 'createwiki-error-missingwiki',
+		];
+		yield 'target is a redirect' => [
+			'oldtest', 'example.org', 'usedtest', 'infinity', 'createwiki-error-missingwiki',
+		];
+		yield 'already exists' => [
+			'usedtest', 'example.org', 'othertest', 'infinity', 'createwiki-error-redirectexists',
+		];
+		yield 'exists on another domain' => [
+			'usedtest', 'example.com', 'othertest', 'infinity', 'createwiki-error-redirectexists',
+		];
 	}
 
 	/**
@@ -145,7 +181,7 @@ class RedirectManagerTest extends MediaWikiIntegrationTestCase {
 	 * @covers ::isReserved
 	 */
 	public function testIsReserved(): void {
-		$this->addRedirect( 'old_nametest', days: 1 );
+		$this->addRedirect( 'old_nametest', expiry: '1 day' );
 
 		$this->assertTrue( $this->isReserved( 'old_nametest', ignoreTarget: null ) );
 		$this->assertTrue( $this->isReserved( 'oldnametest', ignoreTarget: null ) );
@@ -162,9 +198,9 @@ class RedirectManagerTest extends MediaWikiIntegrationTestCase {
 	 * @covers ::purgeExpired
 	 */
 	public function testExpiry(): void {
-		$this->addRedirect( 'permanenttest', days: null );
-		$this->addRedirect( 'firsttest', days: 1 );
-		$this->addRedirect( 'secondtest', days: 1 );
+		$this->addRedirect( 'permanenttest', expiry: 'infinity' );
+		$this->addRedirect( 'firsttest', expiry: '1 day' );
+		$this->addRedirect( 'secondtest', expiry: '1 day' );
 		$this->assertSame( [], $this->getRedirectManager()->purgeExpired() );
 
 		ConvertibleTimestamp::setFakeTime( (int)wfTimestamp() + 2 * 86400 );
@@ -173,7 +209,7 @@ class RedirectManagerTest extends MediaWikiIntegrationTestCase {
 		$this->assertTrue( $this->isReserved( 'permanenttest', ignoreTarget: null ) );
 
 		// An expired redirect can be replaced before it is purged.
-		$this->addRedirect( 'firsttest', days: null );
+		$this->addRedirect( 'firsttest', expiry: 'infinity' );
 		$this->assertTrue( $this->isReserved( 'firsttest', ignoreTarget: null ) );
 
 		$this->assertSame( [ 'secondtest' ], $this->getRedirectManager()->purgeExpired() );
@@ -186,8 +222,8 @@ class RedirectManagerTest extends MediaWikiIntegrationTestCase {
 	 * @covers ::remove
 	 */
 	public function testRemove(): void {
-		$this->addRedirect( 'firsttest', days: null );
-		$this->addRedirect( 'secondtest', days: null );
+		$this->addRedirect( 'firsttest', expiry: 'infinity' );
+		$this->addRedirect( 'secondtest', expiry: 'infinity' );
 
 		$this->assertStatusGood( $this->getRedirectManager()->remove( 'firsttest', '', '' ) );
 		$this->assertFalse( $this->isReserved( 'firsttest', ignoreTarget: null ) );
@@ -201,21 +237,36 @@ class RedirectManagerTest extends MediaWikiIntegrationTestCase {
 	}
 
 	/**
+	 * @covers ::getDomains
+	 * @covers ::getHostname
+	 * @covers ::parseHostname
+	 * @dataProvider provideHostnames
+	 */
+	public function testParseHostname( string $hostname, string $source, ?string $domain ): void {
+		$this->assertSame( [ $source, $domain ], $this->getRedirectManager()->parseHostname( $hostname ) );
+	}
+
+	public static function provideHostnames(): Generator {
+		yield 'subdomain' => [ 'Old-Name', 'old_nametest', null ];
+		yield 'main domain' => [ ' Old-Name.example.org ', 'old_nametest', 'example.org' ];
+		yield 'additional domain' => [ 'old.example.com', 'oldtest', 'example.com' ];
+		yield 'URL' => [ 'https://old.example.com/wiki/Page', 'oldtest', 'example.com' ];
+		yield 'other domain' => [ 'old.example.net', 'old.example.nettest', null ];
+	}
+
+	/**
 	 * @covers ::purge
 	 */
 	public function testPurge(): void {
 		$updater = $this->createMock( HTMLCacheUpdater::class );
 		$updater->expects( $this->once() )->method( 'purgeUrls' )->with( [
-			'https://old-name.example.org/',
-			'https://old-name.example.org/wiki',
-			'https://old-name.example.org/wiki/',
 			'https://old-name.example.com/',
 			'https://old-name.example.com/wiki',
 			'https://old-name.example.com/wiki/',
 		] );
 
 		$this->setService( 'HTMLCacheUpdater', $updater );
-		$this->getRedirectManager()->purge( [ 'old_nametest' ] );
+		$this->getRedirectManager()->purge( [ 'old_nametest' => 'example.com' ] );
 		$this->getRedirectManager()->purge( [] );
 	}
 }
