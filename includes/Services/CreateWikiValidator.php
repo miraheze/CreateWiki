@@ -9,6 +9,9 @@ use MediaWiki\Message\Message;
 use Miraheze\CreateWiki\ConfigNames;
 use Miraheze\CreateWiki\CreateWikiRegexConstraint;
 use Miraheze\CreateWiki\Helpers\SubdomainConverter;
+use Wikimedia\Rdbms\IDBAccessObject;
+use function array_any;
+use function array_find;
 use function ctype_space;
 use function in_array;
 use function preg_match;
@@ -19,7 +22,7 @@ use function strtolower;
 
 class CreateWikiValidator {
 
-	public const CONSTRUCTOR_OPTIONS = [
+	public const array CONSTRUCTOR_OPTIONS = [
 		ConfigNames::DatabaseSuffix,
 		ConfigNames::DisallowedSubdomains,
 		ConfigNames::RequestWikiMinimumLength,
@@ -29,6 +32,7 @@ class CreateWikiValidator {
 
 	public function __construct(
 		private readonly MessageLocalizer $messageLocalizer,
+		private readonly RedirectManager $redirectManager,
 		private readonly ServiceOptions $options,
 	) {
 		$options->assertRequiredOptions( self::CONSTRUCTOR_OPTIONS );
@@ -46,13 +50,10 @@ class CreateWikiValidator {
 			'CreateWiki-disallowlist', '/', '/i'
 		);
 
-		foreach ( $regexes as $regex ) {
-			if ( preg_match( '/' . $regex . '/i', $text ) ) {
-				return true;
-			}
-		}
-
-		return false;
+		return array_any(
+			$regexes,
+			static fn ( string $regex ): bool => (bool)preg_match( '/' . $regex . '/i', $text )
+		);
 	}
 
 	public function databaseExists( string $database ): bool {
@@ -61,13 +62,11 @@ class CreateWikiValidator {
 
 	public function findSimilarDatabase( string $database ): ?string {
 		$normalized = str_replace( '_', '', $database );
-		foreach ( $this->options->get( MainConfigNames::LocalDatabases ) as $existing ) {
-			if ( $existing !== $database && str_replace( '_', '', $existing ) === $normalized ) {
-				return $existing;
-			}
-		}
-
-		return null;
+		return array_find(
+			$this->options->get( MainConfigNames::LocalDatabases ),
+			static fn ( string $existing ): bool =>
+				$existing !== $database && str_replace( '_', '', $existing ) === $normalized
+		);
 	}
 
 	public function getValidSubdomain( string $subdomain ): string {
@@ -102,7 +101,7 @@ class CreateWikiValidator {
 		return "https://$subdomain.$domain";
 	}
 
-	public function validateAgreement( bool $agreement ): bool|Message {
+	public function validateAgreement( bool $agreement ): Message|true {
 		if ( !$agreement ) {
 			return $this->messageLocalizer->msg( 'createwiki-error-agreement' );
 		}
@@ -110,7 +109,7 @@ class CreateWikiValidator {
 		return true;
 	}
 
-	public function validateComment( ?string $comment, array $alldata ): bool|Message {
+	public function validateComment( ?string $comment, array $alldata ): Message|true {
 		if ( isset( $alldata['submit-comment'] ) && ( !$comment || ctype_space( $comment ) ) ) {
 			return $this->messageLocalizer->msg( 'htmlform-required' );
 		}
@@ -118,12 +117,17 @@ class CreateWikiValidator {
 		return true;
 	}
 
-	public function validateDatabaseEntry( ?string $dbname ): bool|string|Message {
+	public function validateDatabaseEntry( ?string $dbname ): Message|string|true {
 		if ( !$dbname || ctype_space( $dbname ) ) {
 			return $this->messageLocalizer->msg( 'htmlform-required' );
 		}
 
-		$check = $this->validateDatabaseName( $dbname, $this->databaseExists( $dbname ) );
+		$check = $this->validateDatabaseName(
+			dbname: $dbname,
+			exists: $this->databaseExists( $dbname ),
+			ignoreRedirectsTo: null,
+			flags: IDBAccessObject::READ_NORMAL
+		);
 
 		if ( $check ) {
 			// Will return a string — the error it received
@@ -133,9 +137,14 @@ class CreateWikiValidator {
 		return true;
 	}
 
+	/**
+	 * Redirects to the wiki in $ignoreRedirectsTo do not block the name.
+	 */
 	public function validateDatabaseName(
 		string $dbname,
-		bool $exists
+		bool $exists,
+		?string $ignoreRedirectsTo,
+		int $flags
 	): ?string {
 		$suffix = $this->options->get( ConfigNames::DatabaseSuffix );
 		$suffixed = str_ends_with( $dbname, $suffix );
@@ -157,10 +166,14 @@ class CreateWikiValidator {
 			return $this->messageLocalizer->msg( 'createwiki-error-notlowercase' )->parse();
 		}
 
+		if ( $this->redirectManager->isReserved( $dbname, $ignoreRedirectsTo, $flags ) ) {
+			return $this->messageLocalizer->msg( 'createwiki-error-subdomaintaken' )->parse();
+		}
+
 		return null;
 	}
 
-	public function validateReason( ?string $reason, array $alldata ): bool|Message {
+	public function validateReason( ?string $reason, array $alldata ): Message|true {
 		if ( !isset( $alldata['submit-edit'] ) && isset( $alldata['edit-reason'] ) ) {
 			// If we aren't submitting an edit we don't want this to fail.
 			return true;
@@ -185,7 +198,7 @@ class CreateWikiValidator {
 		return true;
 	}
 
-	public function validateStatusComment( ?string $comment, array $alldata ): bool|Message {
+	public function validateStatusComment( ?string $comment, array $alldata ): Message|true {
 		if ( isset( $alldata['submit-handle'] ) && ( !$comment || ctype_space( $comment ) ) ) {
 			return $this->messageLocalizer->msg( 'htmlform-required' );
 		}
@@ -193,7 +206,7 @@ class CreateWikiValidator {
 		return true;
 	}
 
-	public function validateSubdomain( ?string $subdomain, array $alldata ): bool|Message {
+	public function validateSubdomain( ?string $subdomain, array $alldata ): Message|true {
 		if ( !isset( $alldata['submit-edit'] ) && isset( $alldata['edit-url'] ) ) {
 			// If we aren't submitting an edit we don't want this to fail.
 			// For example, we don't want an invalid subdomain to block
@@ -222,6 +235,16 @@ class CreateWikiValidator {
 
 		if ( preg_match( $this->getDisallowedSubdomains(), $subdomain ) ) {
 			return $this->messageLocalizer->msg( 'createwiki-error-disallowed' );
+		}
+
+		$isReserved = $this->redirectManager->isReserved(
+			dbname: $database,
+			ignoreTarget: null,
+			flags: IDBAccessObject::READ_NORMAL
+		);
+
+		if ( $isReserved ) {
+			return $this->messageLocalizer->msg( 'createwiki-error-subdomaintaken' );
 		}
 
 		return true;
