@@ -482,7 +482,7 @@ class WikiManagerFactory {
 			'4::old' => $this->dbname,
 			'5::new' => $newDatabaseName,
 			'6::hostname' => $this->redirectManager->getHostname( $this->dbname, $redirect->cr_domain ),
-			'7:' . FarmerLogFormatter::TYPE_DATE . ':expiry' => $redirect->cr_expiry,
+			'7:' . FarmerLogFormatter::TYPE_EXPIRY . ':expiry' => $redirect->cr_expiry,
 		] );
 
 		return null;
