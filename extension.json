@@ -119,13 +119,15 @@
 				"create-failure"
 			],
 			"redirectadd": [
-				"redirectadd"
+				"redirectadd",
+				"redirectadd-expiry"
 			],
 			"redirectremove": [
 				"redirectremove"
 			],
 			"renamewiki": [
-				"renamewiki"
+				"renamewiki",
+				"renamewiki-noredirect"
 			],
 			"requestapprove": [
 				"requestapprove"
@@ -194,7 +196,6 @@
 			"class": "Miraheze\\CreateWiki\\Specials\\SpecialWikiRedirects",
 			"services": [
 				"CreateWikiDatabaseUtils",
-				"CreateWikiValidator",
 				"CreateWikiRedirectManager"
 			]
 		}
@@ -308,6 +309,9 @@
 		},
 		"ext.createwiki.requestwiki.oouiform.styles": {
 			"styles": "ext.createwiki.requestwiki.oouiform.ooui.less"
+		},
+		"ext.createwiki.wikiredirects.oouiform.styles": {
+			"styles": "ext.createwiki.wikiredirects.oouiform.ooui.less"
 		}
 	},
 	"ResourceFileModulePaths": {
@@ -315,6 +319,10 @@
 		"remoteExtPath": "CreateWiki/modules"
 	},
 	"config": {
+		"CreateWikiAdditionalDomains": {
+			"description": "Array. Other root domains, besides $wgCreateWikiSubdomain, that redirects from old wiki names can use.",
+			"value": []
+		},
 		"CreateWikiAIThreshold": {
 			"description": "Integer. Must be a positive integer. Minimum percentage point threshold for a request to be automatically approved when acceptable. 0 will disable auto approval.",
 			"value": 0
@@ -412,10 +420,6 @@
 		},
 		"CreateWikiPurposes": {
 			"description": "Array. List of identified purposes to show when requesting a wiki.",
-			"value": []
-		},
-		"CreateWikiRedirectDomains": {
-			"description": "Array. Other root domains, besides $wgCreateWikiSubdomain, that wikis can use. Used when purging redirects from the CDN.",
 			"value": []
 		},
 		"CreateWikiRenameRedirectDays": {
