@@ -14,7 +14,10 @@
 	"license-name": "GPL-3.0-or-later",
 	"type": "specialpage",
 	"requires": {
-		"MediaWiki": ">= 1.46.0"
+		"MediaWiki": ">= 1.46.0",
+		"platform": {
+			"php": ">= 8.4"
+		}
 	},
 	"MessagesDirs": {
 		"CreateWiki": [
@@ -80,6 +83,7 @@
 	"AvailableRights": [
 		"createwiki",
 		"createwiki-deleterequest",
+		"createwiki-manageredirects",
 		"createwiki-suppressionlog",
 		"createwiki-suppressrequest",
 		"requestwiki"
@@ -113,6 +117,15 @@
 			],
 			"create-failure": [
 				"create-failure"
+			],
+			"redirectadd": [
+				"redirectadd"
+			],
+			"redirectremove": [
+				"redirectremove"
+			],
+			"renamewiki": [
+				"renamewiki"
 			],
 			"requestapprove": [
 				"requestapprove"
@@ -175,6 +188,14 @@
 				"UserFactory",
 				"WikiRequestManager",
 				"WikiRequestViewer"
+			]
+		},
+		"WikiRedirects": {
+			"class": "Miraheze\\CreateWiki\\Specials\\SpecialWikiRedirects",
+			"services": [
+				"CreateWikiDatabaseUtils",
+				"CreateWikiValidator",
+				"CreateWikiRedirectManager"
 			]
 		}
 	},
@@ -392,6 +413,14 @@
 		"CreateWikiPurposes": {
 			"description": "Array. List of identified purposes to show when requesting a wiki.",
 			"value": []
+		},
+		"CreateWikiRedirectDomains": {
+			"description": "Array. Other root domains, besides $wgCreateWikiSubdomain, that wikis can use. Used when purging redirects from the CDN.",
+			"value": []
+		},
+		"CreateWikiRenameRedirectDays": {
+			"description": "Integer. How many days the old name of a renamed wiki redirects to the new one. The old name can not be used for a new wiki during that time. 0 disables it.",
+			"value": 0
 		},
 		"CreateWikiRequestCountWarnThreshold": {
 			"description": "Integer. Amount of wiki requests a user can have before being flagged. 0 to disable.",
