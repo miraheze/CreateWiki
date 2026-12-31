@@ -21,11 +21,16 @@ use function explode;
 use function file_exists;
 use function file_put_contents;
 use function glob;
+use function header;
 use function in_array;
 use function is_bool;
+use function min;
 use function pathinfo;
+use function str_starts_with;
 use function strlen;
+use function strtolower;
 use function substr;
+use function time;
 use const CW_DB;
 use const LOCK_EX;
 use const MW_DB;
@@ -34,6 +39,12 @@ use const NS_PROJECT_TALK;
 use const PHP_SAPI;
 
 class WikiInitialize {
+
+	/** How long a permanent redirect is cached by browsers, in seconds. */
+	private const int REDIRECT_BROWSER_MAX_AGE = 2592000;
+
+	/** The most a temporary redirect, or any redirect in the CDN, is cached for. */
+	private const int REDIRECT_MAX_AGE = 86400;
 
 	public SiteConfiguration $config;
 
@@ -170,6 +181,78 @@ class WikiInitialize {
 		if ( !in_array( $this->dbname, $this->config->wikis, true ) ) {
 			$this->missing = true;
 		}
+
+		if ( $this->missing && PHP_SAPI !== 'cli' && !defined( 'MW_DB' ) && !defined( 'CW_DB' ) ) {
+			$this->sendRedirect( $siteMatch );
+		}
+	}
+
+	/**
+	 * Gets the URL and expiry of the redirect for the requested host, if it has one.
+	 *
+	 * @param array<string, string> $siteMatch
+	 * @return ?array{url: string, expiry: ?int}
+	 */
+	public function getRedirect( array $siteMatch ): ?array {
+		$parts = explode( '.', strtolower( $this->hostname ), 2 );
+		if ( $parts[0] === 'www' ) {
+			$parts = explode( '.', $parts[1] ?? '', 2 );
+		}
+
+		$domain = $parts[1] ?? '';
+		$suffix = $siteMatch[$domain] ?? null;
+		if ( $suffix === null || !file_exists( $this->cacheDir . '/redirects.php' ) ) {
+			return null;
+		}
+
+		$redirects = include $this->cacheDir . '/redirects.php';
+		$redirect = $redirects['redirects'][SubdomainConverter::toDatabase( $parts[0], $suffix )] ?? null;
+		if ( $redirect === null || $redirect['d'] !== $domain ) {
+			return null;
+		}
+
+		$expiry = $redirect['e'] ?? null;
+		$url = $this->config->settings['wgServer'][$redirect['t']] ?? null;
+		if ( $url === null || ( $expiry !== null && $expiry <= time() ) ) {
+			return null;
+		}
+
+		return [
+			'url' => $url,
+			'expiry' => $expiry,
+		];
+	}
+
+	private function sendRedirect( array $siteMatch ): void {
+		$redirect = $this->getRedirect( $siteMatch );
+		if ( $redirect === null ) {
+			return;
+		}
+
+		$requestUri = $_SERVER['REQUEST_URI'] ?? '/';
+		if ( !str_starts_with( $requestUri, '/' ) ) {
+			$requestUri = '/';
+		}
+
+		header( 'X-Wiki-Redirect: 1' );
+
+		if ( !in_array( $_SERVER['REQUEST_METHOD'] ?? 'GET', [ 'GET', 'HEAD' ], true ) ) {
+			// A 301 would turn the request into a GET and lose the body.
+			header( 'Cache-Control: no-store' );
+			header( 'Location: ' . $redirect['url'] . $requestUri, true, 308 );
+			exit();
+		}
+
+		$sharedMaxAge = self::REDIRECT_MAX_AGE;
+		$maxAge = self::REDIRECT_BROWSER_MAX_AGE;
+		if ( $redirect['expiry'] !== null ) {
+			// Never cache it for longer than it exists or the name can not be reused cleanly.
+			$sharedMaxAge = $maxAge = min( $redirect['expiry'] - time(), self::REDIRECT_MAX_AGE );
+		}
+
+		header( "Cache-Control: public, s-maxage=$sharedMaxAge, max-age=$maxAge" );
+		header( 'Location: ' . $redirect['url'] . $requestUri, true, 301 );
+		exit();
 	}
 
 	public function readCache(): void {
