@@ -101,12 +101,6 @@ class SpecialWikiRedirects extends SpecialPage {
 				),
 				'default' => $domains[0],
 			],
-			'dns' => [
-				'type' => 'info',
-				'default' => $this->msg( 'wikiredirects-dns-info' )->text(),
-				// Only the main domain is expected to have a wildcard record.
-				'hide-if' => [ '===', 'domain', $domains[0] ],
-			],
 			'target' => [
 				'type' => 'text',
 				'label-message' => 'wikiredirects-label-target-dbname',
