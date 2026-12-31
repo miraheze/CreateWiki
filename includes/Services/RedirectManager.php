@@ -10,6 +10,7 @@ use MediaWiki\SpecialPage\SpecialPage;
 use MediaWiki\User\UserFactory;
 use Miraheze\CreateWiki\ConfigNames;
 use Miraheze\CreateWiki\Helpers\SubdomainConverter;
+use Miraheze\CreateWiki\Logging\FarmerLogFormatter;
 use Miraheze\CreateWiki\Redirects\RedirectType;
 use StatusValue;
 use stdClass;
@@ -115,7 +116,11 @@ class RedirectManager {
 		$this->purge( [ $source => $domain ] );
 
 		if ( $type === RedirectType::Manual ) {
-			$this->log( 'redirectadd', $performer, $reason, $this->getHostname( $source, $domain ), $target );
+			$this->log(
+				$row['cr_expiry'] === null ? 'redirectadd' : 'redirectadd-expiry',
+				$performer, $reason,
+				$this->getHostname( $source, $domain ), $target, $row['cr_expiry']
+			);
 		}
 
 		return StatusValue::newGood();
@@ -131,7 +136,8 @@ class RedirectManager {
 		$this->dataStore->resetDatabaseLists( isNewChanges: true );
 		$this->log(
 			'redirectremove', $performer, $reason,
-			$this->getHostname( $source, $redirect->cr_domain ), $redirect->cr_target
+			$this->getHostname( $source, $redirect->cr_domain ), $redirect->cr_target,
+			expiry: null
 		);
 
 		return StatusValue::newGood();
@@ -399,7 +405,8 @@ class RedirectManager {
 		string $performer,
 		string $reason,
 		string $source,
-		string $target
+		string $target,
+		?string $expiry
 	): void {
 		$user = $this->userFactory->newFromName( $performer );
 		if ( !$user || !$user->isRegistered() ) {
@@ -410,10 +417,17 @@ class RedirectManager {
 		$logEntry->setPerformer( $user );
 		$logEntry->setTarget( SpecialPage::getTitleValueFor( 'WikiRedirects' ) );
 		$logEntry->setComment( $reason );
-		$logEntry->setParameters( [
+
+		$params = [
 			'4::source' => $source,
 			'5::target' => $target,
-		] );
+		];
+
+		if ( $expiry !== null ) {
+			$params['6:' . FarmerLogFormatter::TYPE_EXPIRY . ':expiry'] = $expiry;
+		}
+
+		$logEntry->setParameters( $params );
 
 		$logId = $logEntry->insert( $this->databaseUtils->getCentralWikiPrimaryDB() );
 		$logEntry->publish( $logId );
