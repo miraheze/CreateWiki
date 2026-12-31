@@ -24,7 +24,12 @@ class ManageRedirectsTest extends MaintenanceBaseTestCase {
 
 	protected function setUp(): void {
 		parent::setUp();
-		$this->overrideConfigValue( ConfigNames::DatabaseSuffix, 'test' );
+		$this->overrideConfigValues( [
+			ConfigNames::AdditionalDomains => [ 'example.com' ],
+			ConfigNames::DatabaseSuffix => 'test',
+			ConfigNames::Subdomain => 'example.org',
+		] );
+
 		$this->getDb()->newInsertQueryBuilder()
 			->insertInto( 'cw_wikis' )
 			->row( [
@@ -77,8 +82,8 @@ class ManageRedirectsTest extends MaintenanceBaseTestCase {
 		$this->assertTrue( $this->maintenance->execute() );
 
 		$this->expectOutputString(
-			"Added oldtest to targettest.\n" .
-			"oldtest -> targettest (manual, permanent)\n" .
+			"Added old.example.org to targettest.\n" .
+			"old.example.org -> targettest (manual, permanent)\n" .
 			"Removed oldtest.\n" .
 			"Purged 0 expired redirects.\n"
 		);
@@ -90,15 +95,34 @@ class ManageRedirectsTest extends MaintenanceBaseTestCase {
 	public function testImport(): void {
 		$file = $this->getNewTempFile();
 		file_put_contents( $file,
-			"# Old redirects\n\nfirsttest targettest\nsecondtest\ttargettest\nthirdtest missingtest\n"
+			"# Old redirects\n\nfirst.example.com targettest\nsecondtest\ttargettest\n" .
+			"thirdtest missingtest\nfourth.example.net targettest\n"
 		);
 
 		$this->maintenance->loadWithArgv( [ "--import=$file", $this->getUserOption() ] );
 		$this->assertFalse( $this->maintenance->execute() );
-		$this->assertNotNull( $this->getRedirect( 'firsttest' ) );
-		$this->assertNotNull( $this->getRedirect( 'secondtest' ) );
+		$this->assertSame( 'example.com', $this->getRedirect( 'firsttest' )?->cr_domain );
+		$this->assertSame( 'example.org', $this->getRedirect( 'secondtest' )?->cr_domain );
 		$this->assertNull( $this->getRedirect( 'thirdtest' ) );
-		$this->expectOutputRegex( '/Added firsttest to targettest/' );
+		$this->expectOutputRegex( '/Added first\.example\.com to targettest/' );
+	}
+
+	/**
+	 * @covers ::parseSource
+	 */
+	public function testDomainAndExpiryOptions(): void {
+		$this->maintenance->loadWithArgv( [
+			'--add', '--source=oldtest', '--domain=example.com', '--target=targettest',
+			'--expiry=3 months', $this->getUserOption(),
+		] );
+		$this->assertTrue( $this->maintenance->execute() );
+		$this->assertSame( 'example.com', $this->getRedirect( 'oldtest' )?->cr_domain );
+		$this->assertNotNull( $this->getRedirect( 'oldtest' )?->cr_expiry );
+
+		$this->maintenance->loadWithArgv( [ '--remove', '--source=old.example.com', $this->getUserOption() ] );
+		$this->assertTrue( $this->maintenance->execute() );
+		$this->assertNull( $this->getRedirect( 'oldtest' ) );
+		$this->expectOutputRegex( '/Added old\.example\.com to targettest/' );
 	}
 
 	/**
