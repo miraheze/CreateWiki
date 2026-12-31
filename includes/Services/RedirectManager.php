@@ -2,6 +2,7 @@
 
 namespace Miraheze\CreateWiki\Services;
 
+use InvalidArgumentException;
 use MediaWiki\Cache\HTMLCacheUpdater;
 use MediaWiki\Config\ServiceOptions;
 use MediaWiki\Logging\ManualLogEntry;
@@ -12,27 +13,41 @@ use Miraheze\CreateWiki\Helpers\SubdomainConverter;
 use Miraheze\CreateWiki\Redirects\RedirectType;
 use StatusValue;
 use stdClass;
+use Wikimedia\ParamValidator\TypeDef\ExpiryDef;
 use Wikimedia\Rdbms\IDBAccessObject;
 use Wikimedia\Rdbms\IExpression;
 use Wikimedia\Rdbms\IReadableDatabase;
 use Wikimedia\Rdbms\SelectQueryBuilder;
 use Wikimedia\Timestamp\ConvertibleTimestamp;
 use function array_any;
+use function array_find;
+use function array_keys;
 use function array_unique;
+use function array_values;
+use function in_array;
+use function parse_url;
 use function preg_match;
+use function str_contains;
 use function str_ends_with;
 use function str_replace;
+use function strlen;
+use function strtolower;
+use function substr;
+use function trim;
+use const PHP_URL_HOST;
+use const TS_MW;
 
 class RedirectManager {
 
 	public const array CONSTRUCTOR_OPTIONS = [
+		ConfigNames::AdditionalDomains,
 		ConfigNames::DatabaseSuffix,
-		ConfigNames::RedirectDomains,
 		ConfigNames::Subdomain,
 	];
 
 	private const array FIELDS = [
 		'cr_source',
+		'cr_domain',
 		'cr_target',
 		'cr_type',
 		'cr_expiry',
@@ -52,48 +67,55 @@ class RedirectManager {
 	}
 
 	/**
-	 * Both the source and target are database names, so the redirect works on every
-	 * domain we support and follows the target if its URL changes. It is permanent
-	 * if $days is null.
+	 * Both the source and target are database names. The redirect only works on $domain
+	 * but no wiki can use the name on any domain. It follows the target if its URL
+	 * changes. $expiry can be anything core accepts for a block, like 'infinity' or '90 days'.
 	 */
 	public function add(
 		string $source,
+		string $domain,
 		string $target,
 		RedirectType $type,
-		?int $days,
+		string $expiry,
 		string $performer,
 		string $reason
 	): StatusValue {
-		$status = $this->validate( $source, $target, $type, $days );
+		$expiry = $this->normalizeExpiry( $expiry );
+		if ( $expiry === null ) {
+			return StatusValue::newFatal( 'createwiki-error-redirectexpiry' );
+		}
+
+		$status = $this->validate( $source, $domain, $target, $type );
 		if ( !$status->isOK() ) {
 			return $status;
 		}
 
 		$dbw = $this->databaseUtils->getGlobalPrimaryDB();
 		$row = [
+			'cr_source' => $source,
+			'cr_domain' => $domain,
 			'cr_target' => $target,
 			'cr_type' => $type->value,
-			'cr_expiry' => $days === null ? null : $dbw->timestamp( ConvertibleTimestamp::time() + $days * 86400 ),
+			'cr_expiry' => $expiry === 'infinity' ? null : $dbw->timestamp( $expiry ),
 			'cr_timestamp' => $dbw->timestamp(),
 			'cr_performer' => $performer,
 			'cr_reason' => $reason,
 		];
 
 		// Only an expired redirect can still be in the way at this point.
+		// It can have a different domain so make sure that is not cached.
+		$this->release( $source );
 		$dbw->newInsertQueryBuilder()
 			->insertInto( 'cw_redirects' )
-			->row( [ 'cr_source' => $source ] + $row )
-			->onDuplicateKeyUpdate()
-			->uniqueIndexFields( [ 'cr_source' ] )
-			->set( $row )
+			->row( $row )
 			->caller( __METHOD__ )
 			->execute();
 
 		$this->dataStore->resetDatabaseLists( isNewChanges: true );
-		$this->purge( [ $source ] );
+		$this->purge( [ $source => $domain ] );
 
 		if ( $type === RedirectType::Manual ) {
-			$this->log( 'redirectadd', $performer, $reason, $source, $target );
+			$this->log( 'redirectadd', $performer, $reason, $this->getHostname( $source, $domain ), $target );
 		}
 
 		return StatusValue::newGood();
@@ -105,9 +127,12 @@ class RedirectManager {
 			return StatusValue::newFatal( 'createwiki-error-redirectmissing', $source );
 		}
 
-		$this->delete( [ $source ] );
+		$this->delete( [ $source => $redirect->cr_domain ] );
 		$this->dataStore->resetDatabaseLists( isNewChanges: true );
-		$this->log( 'redirectremove', $performer, $reason, $source, $redirect->cr_target );
+		$this->log(
+			'redirectremove', $performer, $reason,
+			$this->getHostname( $source, $redirect->cr_domain ), $redirect->cr_target
+		);
 
 		return StatusValue::newGood();
 	}
@@ -117,8 +142,9 @@ class RedirectManager {
 	 * Callers have to check isReserved first.
 	 */
 	public function release( string $dbname ): void {
-		if ( $this->get( $dbname, IDBAccessObject::READ_LATEST ) ) {
-			$this->delete( [ $dbname ] );
+		$redirect = $this->get( $dbname, IDBAccessObject::READ_LATEST );
+		if ( $redirect ) {
+			$this->delete( [ $dbname => $redirect->cr_domain ] );
 		}
 	}
 
@@ -155,14 +181,50 @@ class RedirectManager {
 		return $redirects;
 	}
 
-	/** @return string[] */
+	/** @return array<string, string> The domain of each source. */
 	public function getSourcesForTarget( string $target ): array {
-		return $this->databaseUtils->getGlobalPrimaryDB()->newSelectQueryBuilder()
-			->select( 'cr_source' )
-			->from( 'cw_redirects' )
-			->where( [ 'cr_target' => $target ] )
-			->caller( __METHOD__ )
-			->fetchFieldValues();
+		return $this->getSources( [ 'cr_target' => $target ] );
+	}
+
+	/** @return string[] The domains a redirect can use. The main one is first. */
+	public function getDomains(): array {
+		return array_values( array_unique( [
+			$this->options->get( ConfigNames::Subdomain ),
+			...$this->options->get( ConfigNames::AdditionalDomains ),
+		] ) );
+	}
+
+	public function getHostname( string $source, string $domain ): string {
+		return SubdomainConverter::fromDatabase(
+			$source, $this->options->get( ConfigNames::DatabaseSuffix )
+		) . ".$domain";
+	}
+
+	/**
+	 * Gets the database name and domain from a subdomain, hostname or URL.
+	 *
+	 * @return array{0: string, 1: ?string} The domain is null if there is none we support.
+	 */
+	public function parseHostname( string $hostname ): array {
+		$hostname = strtolower( trim( $hostname ) );
+		if ( str_contains( $hostname, '://' ) ) {
+			$hostname = (string)parse_url( $hostname, PHP_URL_HOST );
+		}
+
+		$domain = array_find(
+			$this->getDomains(),
+			static fn ( string $domain ): bool => str_ends_with( $hostname, ".$domain" )
+		);
+
+		if ( $domain !== null ) {
+			$hostname = substr( $hostname, 0, -strlen( ".$domain" ) );
+		}
+
+		$source = SubdomainConverter::toDatabase(
+			$hostname, $this->options->get( ConfigNames::DatabaseSuffix )
+		);
+
+		return [ $source, $domain ];
 	}
 
 	/**
@@ -195,42 +257,27 @@ class RedirectManager {
 	/** @return string[] The names that were freed. */
 	public function purgeExpired(): array {
 		$dbw = $this->databaseUtils->getGlobalPrimaryDB();
-		$sources = $dbw->newSelectQueryBuilder()
-			->select( 'cr_source' )
-			->from( 'cw_redirects' )
-			->where( $dbw->expr( 'cr_expiry', '<=', $dbw->timestamp() ) )
-			->caller( __METHOD__ )
-			->fetchFieldValues();
+		$sources = $this->getSources( $dbw->expr( 'cr_expiry', '<=', $dbw->timestamp() ) );
 
 		if ( $sources ) {
 			$this->delete( $sources );
 			$this->dataStore->resetDatabaseLists( isNewChanges: true );
 		}
 
-		return $sources;
+		return array_keys( $sources );
 	}
 
 	/**
 	 * Purges the main entry points of old subdomains from the CDN.
 	 *
-	 * @param string[] $sources
+	 * @param array<string, string> $sources The domain of each source.
 	 */
 	public function purge( array $sources ): void {
-		$domains = array_unique( [
-			$this->options->get( ConfigNames::Subdomain ),
-			...$this->options->get( ConfigNames::RedirectDomains ),
-		] );
-
 		$urls = [];
-		foreach ( $sources as $source ) {
-			$subdomain = SubdomainConverter::fromDatabase(
-				$source, $this->options->get( ConfigNames::DatabaseSuffix )
-			);
-
-			foreach ( $domains as $domain ) {
-				foreach ( [ '/', '/wiki', '/wiki/' ] as $path ) {
-					$urls[] = "https://$subdomain.$domain$path";
-				}
+		foreach ( $sources as $source => $domain ) {
+			$hostname = $this->getHostname( $source, $domain );
+			foreach ( [ '/', '/wiki', '/wiki/' ] as $path ) {
+				$urls[] = "https://$hostname$path";
 			}
 		}
 
@@ -241,9 +288,9 @@ class RedirectManager {
 
 	private function validate(
 		string $source,
+		string $domain,
 		string $target,
-		RedirectType $type,
-		?int $days
+		RedirectType $type
 	): StatusValue {
 		$suffix = $this->options->get( ConfigNames::DatabaseSuffix );
 		if ( !str_ends_with( $source, $suffix ) || $source === $suffix ) {
@@ -258,8 +305,8 @@ class RedirectManager {
 			return StatusValue::newFatal( 'createwiki-error-notalnum' );
 		}
 
-		if ( $days !== null && $days < 1 ) {
-			return StatusValue::newFatal( 'createwiki-error-redirectdays' );
+		if ( !in_array( $domain, $this->getDomains(), true ) ) {
+			return StatusValue::newFatal( 'createwiki-error-redirectdomain', $domain );
 		}
 
 		// A source is never a wiki and a target always is. That also rules out loops and chains.
@@ -279,6 +326,17 @@ class RedirectManager {
 		}
 
 		return StatusValue::newGood();
+	}
+
+	/** @return ?string A timestamp or 'infinity'. Null if it is not valid or not in the future. */
+	private function normalizeExpiry( string $expiry ): ?string {
+		try {
+			$timestamp = (string)ExpiryDef::normalizeExpiry( trim( $expiry ), TS_MW );
+		} catch ( InvalidArgumentException ) {
+			return null;
+		}
+
+		return $timestamp === 'infinity' || $timestamp > ConvertibleTimestamp::now() ? $timestamp : null;
 	}
 
 	private function wikiExists( string $dbname ): bool {
@@ -306,11 +364,30 @@ class RedirectManager {
 			$this->databaseUtils->getGlobalReplicaDB();
 	}
 
-	/** @param string[] $sources */
+	/** @return array<string, string> The domain of each source. */
+	private function getSources( IExpression|array $conds ): array {
+		$rows = $this->databaseUtils->getGlobalPrimaryDB()->newSelectQueryBuilder()
+			->select( [ 'cr_source', 'cr_domain' ] )
+			->from( 'cw_redirects' )
+			->where( $conds )
+			->caller( __METHOD__ )
+			->fetchResultSet();
+
+		$sources = [];
+		foreach ( $rows as $row ) {
+			if ( $row instanceof stdClass ) {
+				$sources[$row->cr_source] = $row->cr_domain;
+			}
+		}
+
+		return $sources;
+	}
+
+	/** @param array<string, string> $sources The domain of each source. */
 	private function delete( array $sources ): void {
 		$this->databaseUtils->getGlobalPrimaryDB()->newDeleteQueryBuilder()
 			->deleteFrom( 'cw_redirects' )
-			->where( [ 'cr_source' => $sources ] )
+			->where( [ 'cr_source' => array_keys( $sources ) ] )
 			->caller( __METHOD__ )
 			->execute();
 
