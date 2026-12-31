@@ -406,11 +406,13 @@ class WikiManagerFactory {
 	}
 
 	/**
-	 * The old name redirects to the new one for $redirectDays. Null uses
-	 * $wgCreateWikiRenameRedirectDays and 0 does not leave a redirect.
+	 * The old name redirects to the new one on $redirectDomain for $redirectDays.
+	 * Null uses $wgCreateWikiRenameRedirectDays and 0 does not leave a redirect.
+	 * The rename is not logged if $performer is not an existing user.
 	 */
 	public function rename(
 		string $newDatabaseName,
+		string $redirectDomain,
 		?int $redirectDays,
 		string $performer
 	): ?string {
@@ -454,9 +456,10 @@ class WikiManagerFactory {
 		if ( $redirectDays > 0 ) {
 			$this->redirectManager->add(
 				source: $this->dbname,
+				domain: $redirectDomain,
 				target: $newDatabaseName,
 				type: RedirectType::Rename,
-				days: $redirectDays,
+				expiry: "$redirectDays days",
 				performer: $performer,
 				reason: ''
 			);
@@ -464,18 +467,23 @@ class WikiManagerFactory {
 
 		$this->hookRunner->onCreateWikiRename( $this->cwdb, $this->dbname, $newDatabaseName );
 
-		// The log stays forever, so do not mention the old name if it was not meant to
-		// be linked to the new one. This is last so that a failed rename is not logged.
-		if ( $redirectDays > 0 ) {
-			$redirect = $this->redirectManager->get( $this->dbname, IDBAccessObject::READ_LATEST );
-			if ( $redirect ) {
-				$this->logEntry( 'farmer', 'renamewiki', $performer, '', [
-					'4::old' => $this->dbname,
-					'5::new' => $newDatabaseName,
-					'6:' . FarmerLogFormatter::TYPE_DATE . ':expiry' => $redirect->cr_expiry,
-				] );
-			}
+		// This is last so that a failed rename is not logged.
+		$redirect = $this->redirectManager->get( $this->dbname, IDBAccessObject::READ_LATEST );
+		if ( !$redirect ) {
+			// The log stays forever, so do not mention the old name if it was not
+			// meant to be linked to the new one.
+			$this->logEntry( 'farmer', 'renamewiki-noredirect', $performer, '', [
+				'4::new' => $newDatabaseName,
+			] );
+			return null;
 		}
+
+		$this->logEntry( 'farmer', 'renamewiki', $performer, '', [
+			'4::old' => $this->dbname,
+			'5::new' => $newDatabaseName,
+			'6::hostname' => $this->redirectManager->getHostname( $this->dbname, $redirect->cr_domain ),
+			'7:' . FarmerLogFormatter::TYPE_DATE . ':expiry' => $redirect->cr_expiry,
+		] );
 
 		return null;
 	}
