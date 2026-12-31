@@ -1,5 +1,6 @@
 CREATE TABLE /*_*/cw_redirects (
   cr_source VARCHAR(64) NOT NULL PRIMARY KEY,
+  cr_domain VARCHAR(255) NOT NULL,
   cr_target VARCHAR(64) NOT NULL,
   cr_type VARCHAR(16) NOT NULL,
   cr_expiry BINARY(14) NULL,
