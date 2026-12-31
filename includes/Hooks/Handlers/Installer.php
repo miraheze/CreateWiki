@@ -47,6 +47,14 @@ class Installer implements LoadExtensionSchemaUpdatesHook {
 		] );
 
 		$updater->addExtensionUpdateOnVirtualDomain( [
+			'virtual-createwiki',
+			'addTable',
+			'cw_redirects',
+			"$dir/cw_redirects.sql",
+			true,
+		] );
+
+		$updater->addExtensionUpdateOnVirtualDomain( [
 			'virtual-createwiki-central',
 			'addField',
 			'cw_comments',
