@@ -9,79 +9,83 @@ namespace Miraheze\CreateWiki;
  */
 class ConfigNames {
 
-	public const AIThreshold = 'CreateWikiAIThreshold';
+	public const string AIThreshold = 'CreateWikiAIThreshold';
 
-	public const AutoApprovalFilter = 'CreateWikiAutoApprovalFilter';
+	public const string AutoApprovalFilter = 'CreateWikiAutoApprovalFilter';
 
-	public const CacheDirectory = 'CreateWikiCacheDirectory';
+	public const string CacheDirectory = 'CreateWikiCacheDirectory';
 
-	public const CacheType = 'CreateWikiCacheType';
+	public const string CacheType = 'CreateWikiCacheType';
 
-	public const CannedResponses = 'CreateWikiCannedResponses';
+	public const string CannedResponses = 'CreateWikiCannedResponses';
 
-	public const Categories = 'CreateWikiCategories';
+	public const string Categories = 'CreateWikiCategories';
 
-	public const ClosedReasonOptions = 'CreateWikiClosedReasons';
+	public const string ClosedReasonOptions = 'CreateWikiClosedReasons';
 
-	public const Collation = 'CreateWikiCollation';
+	public const string Collation = 'CreateWikiCollation';
 
-	public const Containers = 'CreateWikiContainers';
+	public const string Containers = 'CreateWikiContainers';
 
-	public const DatabaseClusters = 'CreateWikiDatabaseClusters';
+	public const string DatabaseClusters = 'CreateWikiDatabaseClusters';
 
-	public const DatabaseClustersInactive = 'CreateWikiDatabaseClustersInactive';
+	public const string DatabaseClustersInactive = 'CreateWikiDatabaseClustersInactive';
 
-	public const DatabaseSuffix = 'CreateWikiDatabaseSuffix';
+	public const string DatabaseSuffix = 'CreateWikiDatabaseSuffix';
 
-	public const DisallowedSubdomains = 'CreateWikiDisallowedSubdomains';
+	public const string DisallowedSubdomains = 'CreateWikiDisallowedSubdomains';
 
-	public const EmailNotifications = 'CreateWikiEmailNotifications';
+	public const string EmailNotifications = 'CreateWikiEmailNotifications';
 
-	public const EnableManageInactiveWikis = 'CreateWikiEnableManageInactiveWikis';
+	public const string EnableManageInactiveWikis = 'CreateWikiEnableManageInactiveWikis';
 
-	public const EnableRESTAPI = 'CreateWikiEnableRESTAPI';
+	public const string EnableRESTAPI = 'CreateWikiEnableRESTAPI';
 
-	public const InactiveExemptExpiryOptions = 'CreateWikiInactiveExemptExpiryOptions';
+	public const string InactiveExemptExpiryOptions = 'CreateWikiInactiveExemptExpiryOptions';
 
-	public const InactiveExemptReasonOptions = 'CreateWikiInactiveExemptReasonOptions';
+	public const string InactiveExemptReasonOptions = 'CreateWikiInactiveExemptReasonOptions';
 
-	public const NotificationEmail = 'CreateWikiNotificationEmail';
+	public const string NotificationEmail = 'CreateWikiNotificationEmail';
 
-	public const OpenAIConfig = 'CreateWikiOpenAIConfig';
+	public const string OpenAIConfig = 'CreateWikiOpenAIConfig';
 
-	public const PersistentModelFile = 'CreateWikiPersistentModelFile';
+	public const string PersistentModelFile = 'CreateWikiPersistentModelFile';
 
-	public const Purposes = 'CreateWikiPurposes';
+	public const string Purposes = 'CreateWikiPurposes';
 
-	public const RequestCountWarnThreshold = 'CreateWikiRequestCountWarnThreshold';
+	public const string RedirectDomains = 'CreateWikiRedirectDomains';
 
-	public const ShowBiographicalOption = 'CreateWikiShowBiographicalOption';
+	public const string RenameRedirectDays = 'CreateWikiRenameRedirectDays';
 
-	public const SQLFiles = 'CreateWikiSQLFiles';
+	public const string RequestCountWarnThreshold = 'CreateWikiRequestCountWarnThreshold';
 
-	public const StateDays = 'CreateWikiStateDays';
+	public const string ShowBiographicalOption = 'CreateWikiShowBiographicalOption';
 
-	public const Subdomain = 'CreateWikiSubdomain';
+	public const string SQLFiles = 'CreateWikiSQLFiles';
 
-	public const UseClosedWikis = 'CreateWikiUseClosedWikis';
+	public const string StateDays = 'CreateWikiStateDays';
 
-	public const UseEchoNotifications = 'CreateWikiUseEchoNotifications';
+	public const string Subdomain = 'CreateWikiSubdomain';
 
-	public const UseExperimental = 'CreateWikiUseExperimental';
+	public const string UseClosedWikis = 'CreateWikiUseClosedWikis';
 
-	public const UseInactiveWikis = 'CreateWikiUseInactiveWikis';
+	public const string UseEchoNotifications = 'CreateWikiUseEchoNotifications';
 
-	public const UseJobQueue = 'CreateWikiUseJobQueue';
+	public const string UseExperimental = 'CreateWikiUseExperimental';
 
-	public const UsePrivateWikis = 'CreateWikiUsePrivateWikis';
+	public const string UseInactiveWikis = 'CreateWikiUseInactiveWikis';
+
+	public const string UseJobQueue = 'CreateWikiUseJobQueue';
+
+	public const string UsePrivateWikis = 'CreateWikiUsePrivateWikis';
 
 	/**
 	 * RequestWiki config
 	 */
 
-	public const RequestWikiConfirmAgreement = 'RequestWikiConfirmAgreement';
+	public const string RequestWikiConfirmAgreement = 'RequestWikiConfirmAgreement';
 
-	public const RequestWikiConfirmEmail = 'RequestWikiConfirmEmail';
+	public const string RequestWikiConfirmEmail = 'RequestWikiConfirmEmail';
 
-	public const RequestWikiMinimumLength = 'RequestWikiMinimumLength';
+	public const string RequestWikiMinimumLength = 'RequestWikiMinimumLength';
 }
