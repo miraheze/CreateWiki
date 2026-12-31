@@ -7,6 +7,7 @@ use MediaWiki\Linker\LinkRenderer;
 use MediaWiki\Pager\TablePager;
 use MediaWiki\SpecialPage\SpecialPage;
 use Miraheze\CreateWiki\Services\CreateWikiDatabaseUtils;
+use Miraheze\CreateWiki\Services\RedirectManager;
 use function htmlspecialchars;
 
 class WikiRedirectsPager extends TablePager {
@@ -15,6 +16,7 @@ class WikiRedirectsPager extends TablePager {
 		IContextSource $context,
 		LinkRenderer $linkRenderer,
 		CreateWikiDatabaseUtils $databaseUtils,
+		private readonly RedirectManager $redirectManager,
 		private readonly bool $canManage,
 	) {
 		$this->mDb = $databaseUtils->getGlobalReplicaDB();
@@ -43,6 +45,9 @@ class WikiRedirectsPager extends TablePager {
 	/** @inheritDoc */
 	public function formatValue( $name, $value ): string {
 		return match ( $name ) {
+			'cr_source' => htmlspecialchars( $this->redirectManager->getHostname(
+				$value, $this->getCurrentRow()->cr_domain
+			) ),
 			// Messages used here: wikiredirects-type-manual, wikiredirects-type-rename
 			'cr_type' => $this->msg( "wikiredirects-type-$value" )->escaped(),
 			'cr_timestamp' => htmlspecialchars( $this->formatTimestamp( $value ) ),
@@ -79,6 +84,7 @@ class WikiRedirectsPager extends TablePager {
 			],
 			'fields' => [
 				'cr_source',
+				'cr_domain',
 				'cr_target',
 				'cr_type',
 				'cr_timestamp',
