@@ -9,11 +9,15 @@ use Wikimedia\Message\ScalarParam;
 
 class FarmerLogFormatter extends LogFormatter {
 
+	public const string TYPE_DATE = 'date';
 	public const string TYPE_REQUEST_LINK = 'request-link';
 
 	/** @inheritDoc */
 	protected function formatParameterValue( mixed $type, mixed $value ): mixed {
 		return match ( $type ) {
+			self::TYPE_DATE => $this->context->getLanguage()->userDate(
+				$value, $this->context->getUser()
+			),
 			self::TYPE_REQUEST_LINK => $this->formatRequestLink( (int)$value ),
 			default => parent::formatParameterValue( $type, $value ),
 		};
