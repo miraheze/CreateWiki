@@ -61,6 +61,22 @@ class FarmerLogFormatterTest extends MediaWikiIntegrationTestCase {
 
 	/**
 	 * @covers ::formatParameterValue
+	 */
+	public function testRenameShowsDate(): void {
+		$formatter = $this->newFormatter( 'farmer', 'renamewiki', [
+			'4::old' => 'oldwiki',
+			'5::new' => 'newwiki',
+			'6:date:expiry' => '20270330120000',
+		] );
+
+		$this->assertStringContainsString(
+			'renamed the wiki "oldwiki" to "newwiki", with a redirect until 30 March 2027',
+			html_entity_decode( $formatter->getActionText(), ENT_QUOTES )
+		);
+	}
+
+	/**
+	 * @covers ::formatParameterValue
 	 * @covers ::formatRequestLink
 	 */
 	public function testSuppressionLogLinksRequest(): void {
