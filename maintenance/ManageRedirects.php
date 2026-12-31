@@ -9,10 +9,10 @@ use Miraheze\CreateWiki\Services\CreateWikiDatabaseUtils;
 use Miraheze\CreateWiki\Services\RedirectManager;
 use StatusValue;
 use function count;
-use function ctype_digit;
 use function file;
 use function implode;
 use function preg_split;
+use function str_contains;
 use function str_starts_with;
 use function strtolower;
 use function trim;
@@ -35,13 +35,19 @@ class ManageRedirects extends Maintenance {
 		$this->addOption( 'remove', 'Remove the redirect for --source.' );
 		$this->addOption( 'purge-expired', 'Delete all redirects that have expired.' );
 		$this->addOption( 'import',
-			'Add every redirect in a file. Each line is a source and a target ' .
-			'database name separated by whitespace. Lines starting with # are skipped.',
+			'Add every redirect in a file. Each line is an old address and the database name ' .
+			'to redirect to separated by whitespace. Lines starting with # are skipped.',
 		false, true );
 
-		$this->addOption( 'source', 'Old database name.', false, true );
+		$this->addOption( 'source', 'Old database name or full address, like old.example.org.', false, true );
+		$this->addOption( 'domain',
+			'Domain the redirect works on if --source is a database name. ' .
+			'Defaults to $wgCreateWikiSubdomain.',
+		false, true );
 		$this->addOption( 'target', 'Database name of the wiki to redirect to.', false, true );
-		$this->addOption( 'days', 'Number of days to keep the redirect. Permanent if not set.', false, true );
+		$this->addOption( 'expiry',
+			'When the redirect expires, like "3 months" or "2027-06-01". Permanent if not set.',
+		false, true );
 		$this->addOption( 'reason', 'Reason for the change.', false, true );
 		$this->addOption( 'user', 'Username of the person running this script.', false, true );
 
@@ -78,15 +84,15 @@ class ManageRedirects extends Maintenance {
 		}
 
 		if ( $this->hasOption( 'add' ) ) {
-			$source = strtolower( $this->getRequiredOption( 'source' ) );
-			$target = strtolower( $this->getRequiredOption( 'target' ) );
-			return $this->report(
-				$this->add( $source, $target, $this->getPerformer() ), "Added $source to $target."
+			return $this->add(
+				$this->getRequiredOption( 'source' ),
+				$this->getRequiredOption( 'target' ),
+				$this->getPerformer()
 			);
 		}
 
 		if ( $this->hasOption( 'remove' ) ) {
-			$source = strtolower( $this->getRequiredOption( 'source' ) );
+			[ $source ] = $this->parseSource( $this->getRequiredOption( 'source' ) );
 			$status = $this->redirectManager->remove(
 				source: $source,
 				performer: $this->getPerformer(),
@@ -100,20 +106,36 @@ class ManageRedirects extends Maintenance {
 		return false;
 	}
 
-	private function add( string $source, string $target, string $performer ): StatusValue {
-		$days = $this->getOption( 'days' );
-		if ( $days !== null && !ctype_digit( $days ) ) {
-			$this->fatalError( '--days must be a whole number.' );
+	/** @return array{0: string, 1: ?string} The database name and domain. */
+	private function parseSource( string $source ): array {
+		if ( str_contains( $source, '.' ) ) {
+			return $this->redirectManager->parseHostname( $source );
 		}
 
-		return $this->redirectManager->add(
+		$domain = $this->getOption( 'domain', $this->redirectManager->getDomains()[0] );
+		return [ strtolower( $source ), strtolower( $domain ) ];
+	}
+
+	private function add( string $oldName, string $target, string $performer ): bool {
+		[ $source, $domain ] = $this->parseSource( $oldName );
+		if ( $domain === null ) {
+			$this->error( "$oldName is not on a domain that wikis can use." );
+			return false;
+		}
+
+		$target = strtolower( $target );
+		$status = $this->redirectManager->add(
 			source: $source,
+			domain: $domain,
 			target: $target,
 			type: RedirectType::Manual,
-			days: $days === null ? null : (int)$days,
+			expiry: $this->getOption( 'expiry', 'infinity' ),
 			performer: $performer,
 			reason: $this->getOption( 'reason', '' )
 		);
+
+		$hostname = $this->redirectManager->getHostname( $source, $domain );
+		return $this->report( $status, "Added $hostname to $target." );
 	}
 
 	private function getPerformer(): string {
@@ -146,17 +168,15 @@ class ManageRedirects extends Maintenance {
 				continue;
 			}
 
-			$parts = preg_split( '/\s+/', strtolower( $line ) );
+			$parts = preg_split( '/\s+/', $line );
 			if ( count( $parts ) !== 2 ) {
 				$this->error( "Skipped invalid line: $line" );
 				$success = false;
 				continue;
 			}
 
-			[ $source, $target ] = $parts;
-			$success = $this->report(
-				$this->add( $source, $target, $performer ), "Added $source to $target."
-			) && $success;
+			[ $oldName, $target ] = $parts;
+			$success = $this->add( $oldName, $target, $performer ) && $success;
 		}
 
 		return $success;
@@ -165,9 +185,8 @@ class ManageRedirects extends Maintenance {
 	private function listRedirects(): void {
 		foreach ( $this->redirectManager->getAll() as $redirect ) {
 			$expiry = $redirect->cr_expiry ?? 'permanent';
-			$this->output(
-				"{$redirect->cr_source} -> {$redirect->cr_target} ({$redirect->cr_type}, $expiry)\n"
-			);
+			$hostname = $this->redirectManager->getHostname( $redirect->cr_source, $redirect->cr_domain );
+			$this->output( "$hostname -> {$redirect->cr_target} ({$redirect->cr_type}, $expiry)\n" );
 		}
 	}
 
