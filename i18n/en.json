@@ -113,7 +113,7 @@
 	"logentry-farmer-redirectadd-expiry": "$1 {{GENDER:$2|added}} a redirect from \"$4\" to \"$5\", expiring $6",
 	"logentry-farmer-redirectremove": "$1 {{GENDER:$2|removed}} the redirect from \"$4\" to \"$5\"",
 	"logentry-farmer-renamewiki": "$1 {{GENDER:$2|renamed}} the wiki \"$4\" to \"$5\", with a redirect from $6 until $7",
-	"logentry-farmer-renamewiki-noredirect": "$1 {{GENDER:$2|renamed}} a wiki to \"$4\" without leaving a redirect",
+	"logentry-farmer-renamewiki-noredirect": "$1 {{GENDER:$2|renamed}} the wiki \"$4\" to \"$5\" without leaving a redirect",
 	"logentry-farmer-requestabandon": "$1 {{GENDER:$2|abandoned}} wiki request $4",
 	"logentry-farmer-requestapprove": "$1 {{GENDER:$2|approved}} wiki request $4",
 	"logentry-farmer-requestdecline": "$1 {{GENDER:$2|declined}} wiki request $4",
