@@ -39,7 +39,9 @@ class ManageRedirects extends Maintenance {
 			'to redirect to separated by whitespace. Lines starting with # are skipped.',
 		false, true );
 
-		$this->addOption( 'source', 'Old database name or full address, like old.example.org.', false, true );
+		$this->addOption( 'source',
+			'Old database name or full address, like old.example.org. That can be a custom domain.',
+		false, true );
 		$this->addOption( 'domain',
 			'Domain the redirect works on if --source is a database name. ' .
 			'Defaults to $wgCreateWikiSubdomain.',
@@ -106,10 +108,11 @@ class ManageRedirects extends Maintenance {
 		return false;
 	}
 
-	/** @return array{0: string, 1: ?string} The database name and domain. */
+	/** @return array{0: string, 1: string} The source and domain. */
 	private function parseSource( string $source ): array {
 		if ( str_contains( $source, '.' ) ) {
-			return $this->redirectManager->parseHostname( $source );
+			[ $source, $domain ] = $this->redirectManager->parseHostname( $source );
+			return [ $source, $domain ?? '' ];
 		}
 
 		$domain = $this->getOption( 'domain', $this->redirectManager->getDomains()[0] );
@@ -118,11 +121,6 @@ class ManageRedirects extends Maintenance {
 
 	private function add( string $oldName, string $target, string $performer ): bool {
 		[ $source, $domain ] = $this->parseSource( $oldName );
-		if ( $domain === null ) {
-			$this->error( "$oldName is not on a domain that wikis can use." );
-			return false;
-		}
-
 		$target = strtolower( $target );
 		$status = $this->redirectManager->add(
 			source: $source,
