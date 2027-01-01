@@ -195,6 +195,7 @@
 		"WikiRedirects": {
 			"class": "Miraheze\\CreateWiki\\Specials\\SpecialWikiRedirects",
 			"services": [
+				"CommentFormatter",
 				"CreateWikiDatabaseUtils",
 				"CreateWikiRedirectManager"
 			]
