@@ -470,10 +470,9 @@ class WikiManagerFactory {
 		// This is last so that a failed rename is not logged.
 		$redirect = $this->redirectManager->get( $this->dbname, IDBAccessObject::READ_LATEST );
 		if ( !$redirect ) {
-			// The log stays forever, so do not mention the old name if it was not
-			// meant to be linked to the new one.
 			$this->logEntry( 'farmer', 'renamewiki-noredirect', $performer, '', [
-				'4::new' => $newDatabaseName,
+				'4::old' => $this->dbname,
+				'5::new' => $newDatabaseName,
 			] );
 			return null;
 		}
