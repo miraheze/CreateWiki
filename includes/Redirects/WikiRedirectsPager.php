@@ -2,6 +2,7 @@
 
 namespace Miraheze\CreateWiki\Redirects;
 
+use MediaWiki\CommentFormatter\CommentFormatter;
 use MediaWiki\Context\IContextSource;
 use MediaWiki\Linker\LinkRenderer;
 use MediaWiki\Pager\TablePager;
@@ -13,6 +14,7 @@ use function htmlspecialchars;
 class WikiRedirectsPager extends TablePager {
 
 	public function __construct(
+		private readonly CommentFormatter $commentFormatter,
 		IContextSource $context,
 		LinkRenderer $linkRenderer,
 		CreateWikiDatabaseUtils $databaseUtils,
@@ -52,6 +54,7 @@ class WikiRedirectsPager extends TablePager {
 			'cr_type' => $this->msg( "wikiredirects-type-$value" )->escaped(),
 			'cr_timestamp' => htmlspecialchars( $this->formatTimestamp( $value ) ),
 			'cr_expiry' => $this->formatExpiry( $value ),
+			'cr_reason' => $this->commentFormatter->format( (string)$value ),
 			'actions' => $this->getLinkRenderer()->makeKnownLink(
 				SpecialPage::getTitleValueFor(
 					'WikiRedirects', $this->getCurrentRow()->cr_source
