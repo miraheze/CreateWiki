@@ -2,6 +2,7 @@
 
 namespace Miraheze\CreateWiki\Specials;
 
+use MediaWiki\CommentFormatter\CommentFormatter;
 use MediaWiki\Exception\ErrorPageError;
 use MediaWiki\Exception\PermissionsError;
 use MediaWiki\Html\Html;
@@ -28,6 +29,7 @@ class SpecialWikiRedirects extends SpecialPage {
 	private const string MANAGE_RIGHT = 'createwiki-manageredirects';
 
 	public function __construct(
+		private readonly CommentFormatter $commentFormatter,
 		private readonly CreateWikiDatabaseUtils $databaseUtils,
 		private readonly RedirectManager $redirectManager,
 	) {
@@ -98,7 +100,7 @@ class SpecialWikiRedirects extends SpecialPage {
 				'options' => array_combine(
 					array_map( static fn ( string $domain ): string => ".$domain", $domains ),
 					$domains
-				),
+				) + [ $this->msg( 'wikiredirects-custom-domain' )->text() => '' ],
 				'default' => $domains[0],
 			],
 			'target' => [
@@ -174,7 +176,9 @@ class SpecialWikiRedirects extends SpecialPage {
 			'info' => [
 				'type' => 'info',
 				'default' => $this->msg(
-					'wikiredirects-remove-text', $hostname, $redirect->cr_target
+					$redirect->cr_domain === '' ?
+						'wikiredirects-remove-text-custom' : 'wikiredirects-remove-text',
+					$hostname, $redirect->cr_target
 				)->text(),
 			],
 			'reason' => [
@@ -214,6 +218,7 @@ class SpecialWikiRedirects extends SpecialPage {
 
 	private function showRedirects( bool $canManage ): void {
 		$pager = new WikiRedirectsPager(
+			$this->commentFormatter,
 			$this->getContext(),
 			$this->getLinkRenderer(),
 			$this->databaseUtils,
