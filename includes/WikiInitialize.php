@@ -194,19 +194,26 @@ class WikiInitialize {
 	 * @return ?array{url: string, expiry: ?int}
 	 */
 	public function getRedirect( array $siteMatch ): ?array {
-		$parts = explode( '.', strtolower( $this->hostname ), 2 );
+		if ( !file_exists( $this->cacheDir . '/redirects.php' ) ) {
+			return null;
+		}
+
+		$source = strtolower( $this->hostname );
+		$parts = explode( '.', $source, 2 );
 		if ( $parts[0] === 'www' ) {
 			$parts = explode( '.', $parts[1] ?? '', 2 );
 		}
 
+		// Custom domains are stored in full and have no domain.
 		$domain = $parts[1] ?? '';
-		$suffix = $siteMatch[$domain] ?? null;
-		if ( $suffix === null || !file_exists( $this->cacheDir . '/redirects.php' ) ) {
-			return null;
+		if ( isset( $siteMatch[$domain] ) ) {
+			$source = SubdomainConverter::toDatabase( $parts[0], $siteMatch[$domain] );
+		} else {
+			$domain = '';
 		}
 
 		$redirects = include $this->cacheDir . '/redirects.php';
-		$redirect = $redirects['redirects'][SubdomainConverter::toDatabase( $parts[0], $suffix )] ?? null;
+		$redirect = $redirects['redirects'][$source] ?? null;
 		if ( $redirect === null || $redirect['d'] !== $domain ) {
 			return null;
 		}
