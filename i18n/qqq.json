@@ -120,7 +120,7 @@
 	"logentry-farmer-redirectadd-expiry": "{{logentry|[[Special:Log/farmer]]}}\n* $4 - the old address, like \"old.example.org\"\n* $5 - the database name of the wiki it redirects to\n* $6 - the date and time the redirect expires\n{{Related|Logentry-farmer-redirectadd}}",
 	"logentry-farmer-redirectremove": "{{logentry|[[Special:Log/farmer]]}}\n* $4 - the old address, like \"old.example.org\"\n* $5 - the database name of the wiki it redirected to",
 	"logentry-farmer-renamewiki": "{{logentry|[[Special:Log/farmer]]}}\n* $4 - the old database name\n* $5 - the new database name\n* $6 - the old address that redirects, like \"old.example.org\"\n* $7 - the date and time the redirect expires\n{{Related|Logentry-farmer-renamewiki}}",
-	"logentry-farmer-renamewiki-noredirect": "{{logentry|[[Special:Log/farmer]]}}\n* $4 - the new database name\n{{Related|Logentry-farmer-renamewiki}}",
+	"logentry-farmer-renamewiki-noredirect": "{{logentry|[[Special:Log/farmer]]}}\n* $4 - the old database name\n* $5 - the new database name\n{{Related|Logentry-farmer-renamewiki}}",
 	"logentry-farmer-requestabandon": "{{logentry|[[Special:Log/farmer]]}}",
 	"logentry-farmer-requestapprove": "{{logentry|[[Special:Log/farmer]]}}",
 	"logentry-farmer-requestdecline": "{{logentry|[[Special:Log/farmer]]}}",
