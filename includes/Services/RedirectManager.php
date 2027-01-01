@@ -69,8 +69,9 @@ class RedirectManager {
 
 	/**
 	 * Both the source and target are database names. The redirect only works on $domain
-	 * but no wiki can use the name on any domain. It follows the target if its URL
-	 * changes. $expiry can be anything core accepts for a block, like 'infinity' or '90 days'.
+	 * but no wiki can use the name on any domain. If $domain is empty the source is a
+	 * full custom domain instead. It follows the target if its URL changes.
+	 * $expiry can be anything core accepts for a block, like 'infinity' or '90 days'.
 	 */
 	public function add(
 		string $source,
@@ -192,6 +193,18 @@ class RedirectManager {
 		return $this->getSources( [ 'cr_target' => $target ] );
 	}
 
+	/** @return ?string The database name of the wiki with this custom domain. */
+	public function getWikiUsingDomain( string $hostname ): ?string {
+		$dbname = $this->databaseUtils->getGlobalPrimaryDB()->newSelectQueryBuilder()
+			->select( 'wiki_dbname' )
+			->from( 'cw_wikis' )
+			->where( [ 'wiki_url' => "https://$hostname" ] )
+			->caller( __METHOD__ )
+			->fetchField();
+
+		return $dbname === false ? null : (string)$dbname;
+	}
+
 	/** @return string[] The domains a redirect can use. The main one is first. */
 	public function getDomains(): array {
 		return array_values( array_unique( [
@@ -201,15 +214,20 @@ class RedirectManager {
 	}
 
 	public function getHostname( string $source, string $domain ): string {
+		if ( $domain === '' ) {
+			return $source;
+		}
+
 		return SubdomainConverter::fromDatabase(
 			$source, $this->options->get( ConfigNames::DatabaseSuffix )
 		) . ".$domain";
 	}
 
 	/**
-	 * Gets the database name and domain from a subdomain, hostname or URL.
+	 * Gets the source and domain from a subdomain, hostname or URL. The source is only a
+	 * database name if it is on one of our domains. Otherwise it is a custom domain.
 	 *
-	 * @return array{0: string, 1: ?string} The domain is null if there is none we support.
+	 * @return array{0: string, 1: ?string} The domain is null if there is only a subdomain.
 	 */
 	public function parseHostname( string $hostname ): array {
 		$hostname = strtolower( trim( $hostname ) );
@@ -224,6 +242,8 @@ class RedirectManager {
 
 		if ( $domain !== null ) {
 			$hostname = substr( $hostname, 0, -strlen( ".$domain" ) );
+		} elseif ( str_contains( $hostname, '.' ) ) {
+			return [ $hostname, '' ];
 		}
 
 		$source = SubdomainConverter::toDatabase(
@@ -281,9 +301,13 @@ class RedirectManager {
 	public function purge( array $sources ): void {
 		$urls = [];
 		foreach ( $sources as $source => $domain ) {
-			$hostname = $this->getHostname( $source, $domain );
-			foreach ( [ '/', '/wiki', '/wiki/' ] as $path ) {
-				$urls[] = "https://$hostname$path";
+			// New wikis are on the main domain so that can not have anything old either.
+			$domains = $domain === '' ? [ '' ] : array_unique( [ $domain, $this->getDomains()[0] ] );
+			foreach ( $domains as $name ) {
+				$hostname = $this->getHostname( $source, $name );
+				foreach ( [ '/', '/wiki', '/wiki/' ] as $path ) {
+					$urls[] = "https://$hostname$path";
+				}
 			}
 		}
 
@@ -296,6 +320,59 @@ class RedirectManager {
 		string $source,
 		string $domain,
 		string $target,
+		RedirectType $type
+	): StatusValue {
+		// Without a main domain in the config every redirect has an empty one.
+		$status = $domain === '' && !in_array( '', $this->getDomains(), true ) ?
+			$this->validateCustomDomain( $source ) :
+			$this->validateSubdomain( $source, $domain, $type );
+
+		if ( !$status->isOK() ) {
+			return $status;
+		}
+
+		if ( !$this->wikiExists( $target ) ) {
+			return StatusValue::newFatal( 'createwiki-error-missingwiki', $target );
+		}
+
+		$existing = $this->get( $source, IDBAccessObject::READ_LATEST );
+		if ( $existing && !$this->isExpired( $existing ) ) {
+			return StatusValue::newFatal(
+				'createwiki-error-redirectexists', $source, $existing->cr_target
+			);
+		}
+
+		return StatusValue::newGood();
+	}
+
+	private function validateCustomDomain( string $hostname ): StatusValue {
+		if (
+			strlen( $hostname ) > 253 ||
+			!preg_match( '/^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$/D', $hostname )
+		) {
+			return StatusValue::newFatal( 'createwiki-error-redirectcustomdomain' );
+		}
+
+		$isOwnDomain = array_any(
+			$this->getDomains(),
+			static fn ( string $domain ): bool => str_ends_with( ".$hostname", ".$domain" )
+		);
+
+		if ( $isOwnDomain ) {
+			return StatusValue::newFatal( 'createwiki-error-redirectdomain', $hostname );
+		}
+
+		$dbname = $this->getWikiUsingDomain( $hostname );
+		if ( $dbname !== null ) {
+			return StatusValue::newFatal( 'createwiki-error-redirectdomaininuse', $hostname, $dbname );
+		}
+
+		return StatusValue::newGood();
+	}
+
+	private function validateSubdomain(
+		string $source,
+		string $domain,
 		RedirectType $type
 	): StatusValue {
 		$suffix = $this->options->get( ConfigNames::DatabaseSuffix );
@@ -318,17 +395,6 @@ class RedirectManager {
 		// A source is never a wiki and a target always is. That also rules out loops and chains.
 		if ( $this->wikiExists( $source ) ) {
 			return StatusValue::newFatal( 'createwiki-error-redirectsourceexists', $source );
-		}
-
-		if ( !$this->wikiExists( $target ) ) {
-			return StatusValue::newFatal( 'createwiki-error-missingwiki', $target );
-		}
-
-		$existing = $this->get( $source, IDBAccessObject::READ_LATEST );
-		if ( $existing && !$this->isExpired( $existing ) ) {
-			return StatusValue::newFatal(
-				'createwiki-error-redirectexists', $source, $existing->cr_target
-			);
 		}
 
 		return StatusValue::newGood();
