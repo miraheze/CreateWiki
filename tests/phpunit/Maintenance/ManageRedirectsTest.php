@@ -96,7 +96,7 @@ class ManageRedirectsTest extends MaintenanceBaseTestCase {
 		$file = $this->getNewTempFile();
 		file_put_contents( $file,
 			"# Old redirects\n\nfirst.example.com targettest\nsecondtest\ttargettest\n" .
-			"thirdtest missingtest\nfourth.example.net targettest\n"
+			"thirdtest missingtest\nold.example.net targettest\nexample.org targettest\n"
 		);
 
 		$this->maintenance->loadWithArgv( [ "--import=$file", $this->getUserOption() ] );
@@ -104,6 +104,8 @@ class ManageRedirectsTest extends MaintenanceBaseTestCase {
 		$this->assertSame( 'example.com', $this->getRedirect( 'firsttest' )?->cr_domain );
 		$this->assertSame( 'example.org', $this->getRedirect( 'secondtest' )?->cr_domain );
 		$this->assertNull( $this->getRedirect( 'thirdtest' ) );
+		$this->assertSame( '', $this->getRedirect( 'old.example.net' )?->cr_domain );
+		$this->assertNull( $this->getRedirect( 'example.org' ) );
 		$this->expectOutputRegex( '/Added first\.example\.com to targettest/' );
 	}
 
