@@ -40,6 +40,9 @@ class WikiInitializeTest extends MediaWikiIntegrationTestCase {
 					'old_namewiki' => [ 'd' => 'example.org', 't' => 'newwiki' ],
 					'otherwiki' => [ 'd' => 'example.com', 't' => 'customwiki', 'e' => time() + 1000 ],
 					'expiredwiki' => [ 'd' => 'example.org', 't' => 'newwiki', 'e' => time() - 1 ],
+					'old.example.net' => [ 'd' => '', 't' => 'newwiki' ],
+					'custom.example.net' => [ 'd' => '', 't' => 'newwiki' ],
+					'expired.example.net' => [ 'd' => '', 't' => 'newwiki', 'e' => time() - 1 ],
 					'brokenwiki' => [ 'd' => 'example.org', 't' => 'missingwiki' ],
 				],
 			],
@@ -65,6 +68,10 @@ class WikiInitializeTest extends MediaWikiIntegrationTestCase {
 		yield 'expired' => [ 'expired.example.org', null ];
 		yield 'missing target' => [ 'broken.example.org', null ];
 		yield 'no redirect' => [ 'unknown.example.org', null ];
+		yield 'custom domain' => [ 'Old.example.net', 'https://new.example.com' ];
+		yield 'expired custom domain' => [ 'expired.example.net', null ];
+		yield 'www of a custom domain' => [ 'www.old.example.net', null ];
+		yield 'database name as the host' => [ 'old_namewiki', null ];
 		yield 'unknown domain' => [ 'old-name.example.net', null ];
 	}
 }
