@@ -8,6 +8,7 @@ use MediaWikiIntegrationTestCase;
 use Miraheze\CreateWiki\ConfigNames;
 use Miraheze\CreateWiki\Redirects\RedirectType;
 use Miraheze\CreateWiki\Services\RedirectManager;
+use StatusValue;
 use stdClass;
 use Wikimedia\Rdbms\IDBAccessObject;
 use Wikimedia\Timestamp\ConvertibleTimestamp;
@@ -237,6 +238,47 @@ class RedirectManagerTest extends MediaWikiIntegrationTestCase {
 	}
 
 	/**
+	 * @covers ::add
+	 * @covers ::getHostname
+	 * @covers ::getWikiUsingDomain
+	 * @covers ::validateCustomDomain
+	 */
+	public function testCustomDomain(): void {
+		$this->getDb()->newUpdateQueryBuilder()
+			->update( 'cw_wikis' )
+			->set( [ 'wiki_url' => 'https://used.example.net' ] )
+			->where( [ 'wiki_dbname' => 'othertest' ] )
+			->caller( __METHOD__ )
+			->execute();
+
+		$manager = $this->getRedirectManager();
+		$performer = $this->getTestSysop()->getUser()->getName();
+		$add = static fn ( string $hostname ): StatusValue => $manager->add(
+			$hostname, '', 'targettest', RedirectType::Manual, 'infinity', $performer, 'Test'
+		);
+
+		$this->assertSame( 'othertest', $manager->getWikiUsingDomain( 'used.example.net' ) );
+		$this->assertNull( $manager->getWikiUsingDomain( 'old.example.net' ) );
+		$this->assertStatusGood( $add( 'old.example.net' ) );
+		$this->assertSame( '', $this->getRedirect( 'old.example.net' )?->cr_domain );
+		$this->assertSame( 'old.example.net', $manager->getHostname( 'old.example.net', '' ) );
+		$this->assertStatusError( 'createwiki-error-redirectexists', $add( 'old.example.net' ) );
+		$this->assertStatusError( 'createwiki-error-redirectdomaininuse', $add( 'used.example.net' ) );
+
+		foreach ( [ 'example.org', 'sub.old.example.com' ] as $hostname ) {
+			$this->assertStatusError( 'createwiki-error-redirectdomain', $add( $hostname ) );
+		}
+
+		$invalid = [ '', 'oldtest', '-old.example.net', 'old..net', 'old.example.net/wiki', '192.0.2.1', "old.net\n" ];
+		foreach ( $invalid as $hostname ) {
+			$this->assertStatusError( 'createwiki-error-redirectcustomdomain', $add( $hostname ) );
+		}
+
+		$this->assertStatusGood( $manager->remove( 'old.example.net', $performer, 'Test' ) );
+		$this->assertNull( $this->getRedirect( 'old.example.net' ) );
+	}
+
+	/**
 	 * @covers ::getDomains
 	 * @covers ::getHostname
 	 * @covers ::parseHostname
@@ -251,7 +293,8 @@ class RedirectManagerTest extends MediaWikiIntegrationTestCase {
 		yield 'main domain' => [ ' Old-Name.example.org ', 'old_nametest', 'example.org' ];
 		yield 'additional domain' => [ 'old.example.com', 'oldtest', 'example.com' ];
 		yield 'URL' => [ 'https://old.example.com/wiki/Page', 'oldtest', 'example.com' ];
-		yield 'other domain' => [ 'old.example.net', 'old.example.nettest', null ];
+		yield 'custom domain' => [ 'https://Old.example.net/', 'old.example.net', '' ];
+		yield 'main domain without a subdomain' => [ 'example.org', 'example.org', '' ];
 	}
 
 	/**
@@ -263,10 +306,19 @@ class RedirectManagerTest extends MediaWikiIntegrationTestCase {
 			'https://old-name.example.com/',
 			'https://old-name.example.com/wiki',
 			'https://old-name.example.com/wiki/',
+			'https://old-name.example.org/',
+			'https://old-name.example.org/wiki',
+			'https://old-name.example.org/wiki/',
+			'https://old.example.net/',
+			'https://old.example.net/wiki',
+			'https://old.example.net/wiki/',
 		] );
 
 		$this->setService( 'HTMLCacheUpdater', $updater );
-		$this->getRedirectManager()->purge( [ 'old_nametest' => 'example.com' ] );
+		$this->getRedirectManager()->purge( [
+			'old_nametest' => 'example.com',
+			'old.example.net' => '',
+		] );
 		$this->getRedirectManager()->purge( [] );
 	}
 }
