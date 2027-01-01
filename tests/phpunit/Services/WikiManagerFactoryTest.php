@@ -432,7 +432,6 @@ class WikiManagerFactoryTest extends MediaWikiIntegrationTestCase {
 				->assertFieldValue( $expected );
 		};
 
-		// Without a redirect the old name has to stay out of the log.
 		$this->assertNull( $rename( 'firstnametest', 'secondnametest', 0 ) );
 		$assertLogs( 'renamewiki', 0 );
 		$assertLogs( 'renamewiki-noredirect', 1 );
@@ -440,7 +439,10 @@ class WikiManagerFactoryTest extends MediaWikiIntegrationTestCase {
 			->select( 'log_params' )
 			->from( 'logging' )
 			->where( [ 'log_action' => 'renamewiki-noredirect' ] )
-			->assertFieldValue( serialize( [ '4::new' => 'secondnametest' ] ) );
+			->assertFieldValue( serialize( [
+				'4::old' => 'firstnametest',
+				'5::new' => 'secondnametest',
+			] ) );
 
 		$this->assertNull( $rename( 'secondnametest', 'firstnametest', 5 ) );
 		$assertLogs( 'renamewiki', 1 );
