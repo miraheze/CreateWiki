@@ -31,6 +31,7 @@ class SpecialWikiRedirectsTest extends SpecialPageTestBase {
 	protected function newSpecialPage(): SpecialWikiRedirects {
 		$services = $this->getServiceContainer();
 		return new SpecialWikiRedirects(
+			$services->getCommentFormatter(),
 			$services->get( 'CreateWikiDatabaseUtils' ),
 			$services->get( 'CreateWikiRedirectManager' )
 		);
@@ -151,6 +152,25 @@ class SpecialWikiRedirectsTest extends SpecialPageTestBase {
 
 		[ $html ] = $this->executeSpecialPage( 'old_nametest', null, 'qqx', $sysop );
 		$this->assertStringContainsString( 'createwiki-error-redirectmissing', $html );
+	}
+
+	public function testCustomDomain(): void {
+		$sysop = $this->getTestSysop()->getUser();
+		$submit = fn ( string $source ): string => $this->executeSpecialPage( '', new FauxRequest( [
+			'wpFormIdentifier' => 'wikiredirects-add',
+			'wpsource' => $source,
+			'wptarget' => 'targettest',
+			'wpdomain' => '',
+			'wpexpiry' => 'infinite',
+			'wpreason' => 'Merged',
+		], true ), 'qqx', $sysop )[0];
+
+		$this->assertStringContainsString( 'createwiki-error-redirectcustomdomain', $submit( 'old' ) );
+		$this->assertStringContainsString( 'wikiredirects-add-success', $submit( 'old.example.net' ) );
+		$this->assertSame( '', $this->getRedirect( 'old.example.net' )?->cr_domain );
+
+		[ $html ] = $this->executeSpecialPage( 'old.example.net', null, 'qqx', $sysop );
+		$this->assertStringContainsString( 'wikiredirects-remove-text-custom', $html );
 	}
 
 	public function testDomainDropdown(): void {
