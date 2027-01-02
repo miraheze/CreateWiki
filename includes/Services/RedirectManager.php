@@ -193,6 +193,27 @@ class RedirectManager {
 		return $this->getSources( [ 'cr_target' => $target ] );
 	}
 
+	/** @return array<string, string> The full URL of each wiki with a custom domain. */
+	public function getCustomDomains(): array {
+		$dbr = $this->databaseUtils->getGlobalReplicaDB();
+		$rows = $dbr->newSelectQueryBuilder()
+			->select( [ 'wiki_dbname', 'wiki_url' ] )
+			->from( 'cw_wikis' )
+			->where( [ 'wiki_deleted' => 0 ] )
+			->andWhere( $dbr->expr( 'wiki_url', '!=', null ) )
+			->caller( __METHOD__ )
+			->fetchResultSet();
+
+		$domains = [];
+		foreach ( $rows as $row ) {
+			if ( $row instanceof stdClass ) {
+				$domains[$row->wiki_dbname] = $row->wiki_url;
+			}
+		}
+
+		return $domains;
+	}
+
 	/** @return ?string The database name of the wiki with this custom domain. */
 	public function getWikiUsingDomain( string $hostname ): ?string {
 		$dbname = $this->databaseUtils->getGlobalPrimaryDB()->newSelectQueryBuilder()
