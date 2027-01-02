@@ -14,7 +14,10 @@
 	"license-name": "GPL-3.0-or-later",
 	"type": "specialpage",
 	"requires": {
-		"MediaWiki": ">= 1.46.0"
+		"MediaWiki": ">= 1.46.0",
+		"platform": {
+			"php": ">= 8.4"
+		}
 	},
 	"MessagesDirs": {
 		"CreateWiki": [
@@ -80,6 +83,7 @@
 	"AvailableRights": [
 		"createwiki",
 		"createwiki-deleterequest",
+		"createwiki-manageredirects",
 		"createwiki-suppressionlog",
 		"createwiki-suppressrequest",
 		"requestwiki"
@@ -113,6 +117,17 @@
 			],
 			"create-failure": [
 				"create-failure"
+			],
+			"redirectadd": [
+				"redirectadd",
+				"redirectadd-expiry"
+			],
+			"redirectremove": [
+				"redirectremove"
+			],
+			"renamewiki": [
+				"renamewiki",
+				"renamewiki-noredirect"
 			],
 			"requestapprove": [
 				"requestapprove"
@@ -175,6 +190,14 @@
 				"UserFactory",
 				"WikiRequestManager",
 				"WikiRequestViewer"
+			]
+		},
+		"WikiRedirects": {
+			"class": "Miraheze\\CreateWiki\\Specials\\SpecialWikiRedirects",
+			"services": [
+				"CommentFormatter",
+				"CreateWikiDatabaseUtils",
+				"CreateWikiRedirectManager"
 			]
 		}
 	},
@@ -287,6 +310,9 @@
 		},
 		"ext.createwiki.requestwiki.oouiform.styles": {
 			"styles": "ext.createwiki.requestwiki.oouiform.ooui.less"
+		},
+		"ext.createwiki.wikiredirects.oouiform.styles": {
+			"styles": "ext.createwiki.wikiredirects.oouiform.ooui.less"
 		}
 	},
 	"ResourceFileModulePaths": {
@@ -294,6 +320,10 @@
 		"remoteExtPath": "CreateWiki/modules"
 	},
 	"config": {
+		"CreateWikiAdditionalDomains": {
+			"description": "Array. Other root domains, besides $wgCreateWikiSubdomain, that redirects from old wiki names can use.",
+			"value": []
+		},
 		"CreateWikiAIThreshold": {
 			"description": "Integer. Must be a positive integer. Minimum percentage point threshold for a request to be automatically approved when acceptable. 0 will disable auto approval.",
 			"value": 0
@@ -392,6 +422,10 @@
 		"CreateWikiPurposes": {
 			"description": "Array. List of identified purposes to show when requesting a wiki.",
 			"value": []
+		},
+		"CreateWikiRenameRedirectDays": {
+			"description": "Integer. How many days the old name of a renamed wiki redirects to the new one. The old name can not be used for a new wiki during that time. 0 disables it.",
+			"value": 0
 		},
 		"CreateWikiRequestCountWarnThreshold": {
 			"description": "Integer. Amount of wiki requests a user can have before being flagged. 0 to disable.",

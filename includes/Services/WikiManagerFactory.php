@@ -18,9 +18,12 @@ use MediaWiki\User\UserFactory;
 use Miraheze\CreateWiki\ConfigNames;
 use Miraheze\CreateWiki\Exceptions\MissingWikiError;
 use Miraheze\CreateWiki\Hooks\CreateWikiHookRunner;
+use Miraheze\CreateWiki\Logging\FarmerLogFormatter;
 use Miraheze\CreateWiki\Maintenance\PopulateMainPage;
 use Miraheze\CreateWiki\Maintenance\SetContainersAccess;
+use Miraheze\CreateWiki\Redirects\RedirectType;
 use Wikimedia\Rdbms\DBConnRef;
+use Wikimedia\Rdbms\IDBAccessObject;
 use Wikimedia\Rdbms\ILoadBalancer;
 use Wikimedia\Rdbms\LBFactoryMulti;
 use Wikimedia\Rdbms\Platform\ISQLPlatform;
@@ -39,10 +42,11 @@ use const TS_UNIX;
 
 class WikiManagerFactory {
 
-	public const CONSTRUCTOR_OPTIONS = [
+	public const array CONSTRUCTOR_OPTIONS = [
 		ConfigNames::Collation,
 		ConfigNames::DatabaseClusters,
 		ConfigNames::DatabaseSuffix,
+		ConfigNames::RenameRedirectDays,
 		ConfigNames::SQLFiles,
 		ConfigNames::StateDays,
 		ConfigNames::Subdomain,
@@ -66,6 +70,7 @@ class WikiManagerFactory {
 		private readonly CreateWikiHookRunner $hookRunner,
 		private readonly CreateWikiNotificationsManager $notificationsManager,
 		private readonly CreateWikiValidator $validator,
+		private readonly RedirectManager $redirectManager,
 		private readonly ExtensionRegistry $extensionRegistry,
 		private readonly StatsFactory $statsFactory,
 		private readonly UserFactory $userFactory,
@@ -192,7 +197,9 @@ class WikiManagerFactory {
 
 		$checkErrors = $this->validator->validateDatabaseName(
 			dbname: $this->dbname,
-			exists: $this->exists()
+			exists: $this->exists(),
+			ignoreRedirectsTo: null,
+			flags: IDBAccessObject::READ_LATEST
 		);
 
 		if ( $checkErrors ) {
@@ -235,6 +242,8 @@ class WikiManagerFactory {
 			] )
 			->caller( __METHOD__ )
 			->execute();
+
+		$this->redirectManager->release( $this->dbname );
 
 		$this->doAfterCreate(
 			$sitename,
@@ -336,9 +345,16 @@ class WikiManagerFactory {
 		}
 	}
 
-	/** @throws MissingWikiError */
-	public function delete( bool $force ): ?string {
+	/**
+	 * Use $keepRedirects if the wiki is about to be created again.
+	 *
+	 * @throws MissingWikiError
+	 */
+	public function delete( bool $force, bool $keepRedirects ): ?string {
 		$this->compileTables();
+		if ( $keepRedirects ) {
+			unset( $this->tables['cw_redirects'] );
+		}
 
 		$row = $this->cwdb->newSelectQueryBuilder()
 			->select( ISQLPlatform::ALL_ROWS )
@@ -369,6 +385,8 @@ class WikiManagerFactory {
 			return "Wiki {$this->dbname} can not be deleted yet.";
 		}
 
+		$redirects = $keepRedirects ? [] : $this->redirectManager->getSourcesForTarget( $this->dbname );
+
 		foreach ( $this->tables as $table => $selector ) {
 			if ( !$this->cwdb->tableExists( $table, __METHOD__ ) ) {
 				continue;
@@ -382,11 +400,22 @@ class WikiManagerFactory {
 		}
 
 		$this->dataStore->resetDatabaseLists( isNewChanges: true );
+		$this->redirectManager->purge( $redirects );
 		$this->hookRunner->onCreateWikiDeletion( $this->cwdb, $this->dbname );
 		return null;
 	}
 
-	public function rename( string $newDatabaseName ): ?string {
+	/**
+	 * The old name redirects to the new one on $redirectDomain for $redirectDays.
+	 * Null uses $wgCreateWikiRenameRedirectDays and 0 does not leave a redirect.
+	 * The rename is not logged if $performer is not an existing user.
+	 */
+	public function rename(
+		string $newDatabaseName,
+		string $redirectDomain,
+		?int $redirectDays,
+		string $performer
+	): ?string {
 		// NOTE: $this->dbname is the old database name
 
 		$this->compileTables();
@@ -394,12 +423,18 @@ class WikiManagerFactory {
 		$error = $this->validator->validateDatabaseName(
 			dbname: $newDatabaseName,
 			// It shouldn't ever exist yet as we are renaming to it.
-			exists: false
+			exists: false,
+			// A wiki can always go back to one of its old names.
+			ignoreRedirectsTo: $this->dbname,
+			flags: IDBAccessObject::READ_LATEST
 		);
 
 		if ( $error ) {
 			return "Can not rename {$this->dbname} to $newDatabaseName because: $error";
 		}
+
+		$this->redirectManager->release( $newDatabaseName );
+		$redirects = $this->redirectManager->getSourcesForTarget( $this->dbname );
 
 		foreach ( $this->tables as $table => $selector ) {
 			if ( !$this->cwdb->tableExists( $table, __METHOD__ ) ) {
@@ -415,7 +450,40 @@ class WikiManagerFactory {
 		}
 
 		$this->dataStore->resetDatabaseLists( isNewChanges: true );
+		$this->redirectManager->purge( $redirects );
+
+		$redirectDays ??= (int)$this->options->get( ConfigNames::RenameRedirectDays );
+		if ( $redirectDays > 0 ) {
+			$this->redirectManager->add(
+				source: $this->dbname,
+				domain: $redirectDomain,
+				target: $newDatabaseName,
+				type: RedirectType::Rename,
+				expiry: "$redirectDays days",
+				performer: $performer,
+				reason: ''
+			);
+		}
+
 		$this->hookRunner->onCreateWikiRename( $this->cwdb, $this->dbname, $newDatabaseName );
+
+		// This is last so that a failed rename is not logged.
+		$redirect = $this->redirectManager->get( $this->dbname, IDBAccessObject::READ_LATEST );
+		if ( !$redirect ) {
+			$this->logEntry( 'farmer', 'renamewiki-noredirect', $performer, '', [
+				'4::old' => $this->dbname,
+				'5::new' => $newDatabaseName,
+			] );
+			return null;
+		}
+
+		$this->logEntry( 'farmer', 'renamewiki', $performer, '', [
+			'4::old' => $this->dbname,
+			'5::new' => $newDatabaseName,
+			'6::hostname' => $this->redirectManager->getHostname( $this->dbname, $redirect->cr_domain ),
+			'7:' . FarmerLogFormatter::TYPE_EXPIRY . ':expiry' => $redirect->cr_expiry,
+		] );
+
 		return null;
 	}
 
@@ -427,7 +495,7 @@ class WikiManagerFactory {
 		array $params
 	): void {
 		$user = $this->userFactory->newFromName( $actor );
-		if ( $user === null ) {
+		if ( !$user || !$user->isRegistered() ) {
 			return;
 		}
 
@@ -444,6 +512,7 @@ class WikiManagerFactory {
 		$tables = [];
 		$this->hookRunner->onCreateWikiTables( $tables );
 		$tables['cw_wikis'] = 'wiki_dbname';
+		$tables['cw_redirects'] = 'cr_target';
 		$this->tables = $tables;
 	}
 }

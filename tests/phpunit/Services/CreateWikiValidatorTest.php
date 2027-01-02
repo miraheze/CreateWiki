@@ -10,9 +10,12 @@ use MediaWiki\Message\Message;
 use MediaWikiIntegrationTestCase;
 use Miraheze\CreateWiki\ConfigNames;
 use Miraheze\CreateWiki\Services\CreateWikiValidator;
+use Miraheze\CreateWiki\Services\RedirectManager;
 use PHPUnit\Framework\MockObject\MockObject;
+use Wikimedia\Rdbms\IDBAccessObject;
 use function is_bool;
 use function is_string;
+use function str_replace;
 
 /**
  * @group CreateWiki
@@ -42,10 +45,18 @@ class CreateWikiValidatorTest extends MediaWikiIntegrationTestCase {
 		$options->method( 'assertRequiredOptions' )->willReturn( null );
 		'@phan-var ServiceOptions $options';
 
+		$redirectManager = $this->createMock( RedirectManager::class );
+		$redirectManager->method( 'isReserved' )->willReturnCallback(
+			static fn ( string $dbname, ?string $ignoreTarget ): bool =>
+				str_replace( '_', '', $dbname ) === 'oldnamedb' && $ignoreTarget !== 'newnamedb'
+		);
+		'@phan-var RedirectManager $redirectManager';
+
 		$messageLocalizer = $this->messageLocalizerMock;
 		'@phan-var MessageLocalizer $messageLocalizer';
 		$this->validator = new CreateWikiValidator(
 			$messageLocalizer,
+			$redirectManager,
 			$options
 		);
 	}
@@ -143,7 +154,7 @@ class CreateWikiValidatorTest extends MediaWikiIntegrationTestCase {
 
 		$result = $this->validator->validateAgreement( $agreement );
 		if ( $expected === true ) {
-			$this->assertTrue( $result );
+			$this->assertSame( true, $result );
 		} else {
 			$this->assertInstanceOf( Message::class, $result );
 		}
@@ -171,7 +182,7 @@ class CreateWikiValidatorTest extends MediaWikiIntegrationTestCase {
 
 		$result = $this->validator->validateComment( $comment, $data );
 		if ( $expected === true ) {
-			$this->assertTrue( $result );
+			$this->assertSame( true, $result );
 		} else {
 			$this->assertInstanceOf( Message::class, $result );
 		}
@@ -200,7 +211,7 @@ class CreateWikiValidatorTest extends MediaWikiIntegrationTestCase {
 
 		$result = $this->validator->validateDatabaseEntry( $dbname );
 		if ( $expected === true ) {
-			$this->assertTrue( $result );
+			$this->assertSame( true, $result );
 		} elseif ( $expected === 'parsed' ) {
 			// @phan-suppress-next-line PhanPossiblyNonClassMethodCall
 			$this->assertIsString( $result->parse() );
@@ -235,7 +246,9 @@ class CreateWikiValidatorTest extends MediaWikiIntegrationTestCase {
 		$this->messageMock->method( 'numParams' )->willReturn( $this->messageMock );
 		$this->messageLocalizerMock->method( 'msg' )->willReturn( $this->messageMock );
 
-		$result = $this->validator->validateDatabaseName( $dbname, $exists );
+		$result = $this->validator->validateDatabaseName(
+			$dbname, $exists, ignoreRedirectsTo: null, flags: IDBAccessObject::READ_NORMAL
+		);
 		if ( $expected === null ) {
 			$this->assertNull( $result );
 		} else {
@@ -253,6 +266,23 @@ class CreateWikiValidatorTest extends MediaWikiIntegrationTestCase {
 		yield 'leading underscore dbname' => [ '_validdb', false, 'error' ];
 		yield 'trailing underscore dbname' => [ 'validdb_', false, 'error' ];
 		yield 'double underscore dbname' => [ 'valid__db', false, 'error' ];
+		yield 'redirected dbname' => [ 'oldnamedb', false, 'error' ];
+		yield 'similar to redirected dbname' => [ 'old_namedb', false, 'error' ];
+	}
+
+	/**
+	 * @covers ::validateDatabaseName
+	 */
+	public function testValidateDatabaseNameIgnoresOwnRedirect(): void {
+		$this->messageMock->method( 'parse' )->willReturn( 'parsed' );
+		$this->messageLocalizerMock->method( 'msg' )->willReturn( $this->messageMock );
+
+		$this->assertNull( $this->validator->validateDatabaseName(
+			'oldnamedb', false, ignoreRedirectsTo: 'newnamedb', flags: IDBAccessObject::READ_NORMAL
+		) );
+		$this->assertSame( 'parsed', $this->validator->validateDatabaseName(
+			'oldnamedb', false, ignoreRedirectsTo: 'otherdb', flags: IDBAccessObject::READ_NORMAL
+		) );
 	}
 
 	/**
@@ -309,7 +339,7 @@ class CreateWikiValidatorTest extends MediaWikiIntegrationTestCase {
 
 		$result = $this->validator->validateStatusComment( $comment, $data );
 		if ( $expected === true ) {
-			$this->assertTrue( $result );
+			$this->assertSame( true, $result );
 		} else {
 			$this->assertInstanceOf( Message::class, $result );
 		}
@@ -350,7 +380,7 @@ class CreateWikiValidatorTest extends MediaWikiIntegrationTestCase {
 
 		$result = $this->validator->validateSubdomain( $subdomain, $data );
 		if ( $expected === true ) {
-			$this->assertTrue( $result );
+			$this->assertSame( true, $result );
 		} else {
 			$this->assertInstanceOf( Message::class, $result );
 		}
@@ -365,6 +395,8 @@ class CreateWikiValidatorTest extends MediaWikiIntegrationTestCase {
 		yield 'hyphenless match of hyphenated wiki' => [ 'foobar', [ 'submit-edit' => true ], 'error' ];
 		yield 'differently hyphenated match' => [ 'f-oobar', [ 'submit-edit' => true ], 'error' ];
 		yield 'hyphenated match of existing wiki' => [ 'foo-bar', [ 'submit-edit' => true ], 'error' ];
+		yield 'redirected subdomain with submit-edit' => [ 'oldname', [ 'submit-edit' => true ], 'error' ];
+		yield 'similar to redirected subdomain' => [ 'old-name', [ 'submit-edit' => true ], 'error' ];
 		yield 'valid subdomain with submit-edit' => [ 'validsub', [ 'submit-edit' => true ], true ];
 		yield 'hyphenated subdomain with submit-edit' => [ 'valid-sub', [ 'submit-edit' => true ], true ];
 		yield 'leading hyphen subdomain with submit-edit' => [ '-validsub', [ 'submit-edit' => true ], 'error' ];

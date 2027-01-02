@@ -10,6 +10,7 @@ use Miraheze\CreateWiki\ConfigNames;
 use Miraheze\CreateWiki\Hooks\CreateWikiHookRunner;
 use stdClass;
 use Wikimedia\ObjectCache\BagOStuff;
+use Wikimedia\Rdbms\DBConnRef;
 use Wikimedia\Rdbms\IReadableDatabase;
 use Wikimedia\StaticArrayWriter;
 use function array_keys;
@@ -21,18 +22,20 @@ use function rename;
 use function tempnam;
 use function time;
 use function unlink;
+use function wfTimestamp;
+use const TS_UNIX;
 
 /** @codeCoverageIgnore Tested through SetupAfterCache and other tests. */
 class CreateWikiDataStore {
 
-	public const CONSTRUCTOR_OPTIONS = [
+	public const array CONSTRUCTOR_OPTIONS = [
 		ConfigNames::CacheDirectory,
 		ConfigNames::CacheType,
 		MainConfigNames::CacheDirectory,
 		MainConfigNames::LocalDatabases,
 	];
 
-	private const CACHE_KEY = 'CreateWiki';
+	private const string CACHE_KEY = 'CreateWiki';
 
 	private readonly BagOStuff $cache;
 	private readonly BagOStuff $localServerCache;
@@ -130,6 +133,8 @@ class CreateWikiDataStore {
 			);
 		}
 
+		$this->writeRedirects( $mtime );
+
 		$databaseLists = [];
 		$this->hookRunner->onCreateWikiGenerateDatabaseLists( $databaseLists );
 
@@ -182,6 +187,52 @@ class CreateWikiDataStore {
 		];
 
 		$this->writeToFile( 'databases', $list );
+	}
+
+	/**
+	 * Writes the active redirects to redirects.php. It has its own file so
+	 * that it can be read before MediaWiki is set up for a wiki.
+	 */
+	private function writeRedirects( int $mtime ): void {
+		$dbr = $this->databaseUtils->getGlobalReplicaDB();
+		'@phan-var DBConnRef $dbr';
+
+		// This runs on web requests so do not break them if update.php has not run yet.
+		if ( !$dbr->tableExists( 'cw_redirects', __METHOD__ ) ) {
+			return;
+		}
+
+		$rows = $dbr->newSelectQueryBuilder()
+			->select( [ 'cr_source', 'cr_domain', 'cr_target', 'cr_expiry' ] )
+			->from( 'cw_redirects' )
+			->where(
+				$dbr->expr( 'cr_expiry', '=', null )
+					->or( 'cr_expiry', '>', $dbr->timestamp( $mtime ) )
+			)
+			->caller( __METHOD__ )
+			->fetchResultSet();
+
+		$redirects = [];
+		foreach ( $rows as $row ) {
+			if ( !$row instanceof stdClass ) {
+				// Skip unexpected row
+				continue;
+			}
+
+			$redirects[$row->cr_source] = [
+				'd' => $row->cr_domain,
+				't' => $row->cr_target,
+			];
+
+			if ( $row->cr_expiry !== null ) {
+				$redirects[$row->cr_source]['e'] = (int)wfTimestamp( TS_UNIX, $row->cr_expiry );
+			}
+		}
+
+		$this->writeToFile( 'redirects', [
+			'mtime' => $mtime,
+			'redirects' => $redirects,
+		] );
 	}
 
 	/**
