@@ -239,6 +239,7 @@ class RedirectManagerTest extends MediaWikiIntegrationTestCase {
 
 	/**
 	 * @covers ::add
+	 * @covers ::getCustomDomains
 	 * @covers ::getHostname
 	 * @covers ::getWikiUsingDomain
 	 * @covers ::validateCustomDomain
@@ -259,6 +260,7 @@ class RedirectManagerTest extends MediaWikiIntegrationTestCase {
 
 		$this->assertSame( 'othertest', $manager->getWikiUsingDomain( 'used.example.net' ) );
 		$this->assertNull( $manager->getWikiUsingDomain( 'old.example.net' ) );
+		$this->assertSame( [ 'othertest' => 'https://used.example.net' ], $manager->getCustomDomains() );
 		$this->assertStatusGood( $add( 'old.example.net' ) );
 		$this->assertSame( '', $this->getRedirect( 'old.example.net' )?->cr_domain );
 		$this->assertSame( 'old.example.net', $manager->getHostname( 'old.example.net', '' ) );
