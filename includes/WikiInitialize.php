@@ -40,11 +40,8 @@ use const PHP_SAPI;
 
 class WikiInitialize {
 
-	/** How long a permanent redirect is cached by browsers, in seconds. */
-	private const int REDIRECT_BROWSER_MAX_AGE = 2592000;
-
-	/** The most a temporary redirect, or any redirect in the CDN, is cached for. */
-	private const int REDIRECT_MAX_AGE = 86400;
+	/** How long a redirect is cached in the CDN, in seconds. */
+	private const int REDIRECT_MAX_AGE = 300;
 
 	public SiteConfiguration $config;
 
@@ -250,14 +247,14 @@ class WikiInitialize {
 			exit();
 		}
 
-		$sharedMaxAge = self::REDIRECT_MAX_AGE;
-		$maxAge = self::REDIRECT_BROWSER_MAX_AGE;
+		$maxAge = self::REDIRECT_MAX_AGE;
 		if ( $redirect['expiry'] !== null ) {
 			// Never cache it for longer than it exists or the name can not be reused cleanly.
-			$sharedMaxAge = $maxAge = min( $redirect['expiry'] - time(), self::REDIRECT_MAX_AGE );
+			$maxAge = min( $redirect['expiry'] - time(), $maxAge );
 		}
 
-		header( "Cache-Control: public, s-maxage=$sharedMaxAge, max-age=$maxAge" );
+		// If this was in browsers, changing it back would cause a loop.
+		header( "Cache-Control: public, s-maxage=$maxAge, max-age=0" );
 		header( 'Location: ' . $redirect['url'] . $requestUri, true, 301 );
 		exit();
 	}
